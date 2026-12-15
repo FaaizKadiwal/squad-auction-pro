@@ -46,6 +46,8 @@ export function useCaptainHost(input: CaptainHostInput): { connectedTeamIds: num
 
   const { session, config, teams, players, soldPlayers, draftState } = input;
   const room = session && config ? session.room : null;
+  // Reopen the link when the set of keys changes (a team added or removed in Edit Config).
+  const keysSignature = session ? Object.entries(session.keys).map(([id, key]) => `${id}:${key}`).join(',') : '';
 
   useEffect(() => {
     const seen = seenRef.current;
@@ -61,7 +63,7 @@ export function useCaptainHost(input: CaptainHostInput): { connectedTeamIds: num
       setConnectedTeamIds((prev) => (prev.join() === ids.join() ? prev : ids));
     };
 
-    const transport = openRemoteTransport(room, (message) => {
+    const transport = openRemoteTransport({ room, keys: latest.current.session?.keys ?? {} }, (message) => {
       const now = latest.current;
       if (!now.session || !now.config) return;
 
@@ -113,7 +115,7 @@ export function useCaptainHost(input: CaptainHostInput): { connectedTeamIds: num
       seen.clear();
       answered.clear();
     };
-  }, [room]);
+  }, [room, keysSignature]);
 
   // Push the state whenever it changes (and once when the session opens — this
   // effect runs right after the one above).
@@ -122,7 +124,7 @@ export function useCaptainHost(input: CaptainHostInput): { connectedTeamIds: num
     if (!room || !transport || !config) return;
     versionRef.current += 1;
     transport.send({ type: 'STATE', room, snapshot: buildSnapshot(versionRef.current, config, teams, players, soldPlayers, draftState) });
-  }, [room, config, teams, players, soldPlayers, draftState]);
+  }, [room, keysSignature, config, teams, players, soldPlayers, draftState]);
 
   // The pick count moved (a pick landed, or one was undone): the guard is spent.
   useEffect(() => {

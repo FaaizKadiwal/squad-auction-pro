@@ -52,7 +52,7 @@ export function useCaptainClient(link: CaptainLink | null) {
       setAttempt(next);
     };
 
-    const transport = openRemoteTransport(room, (message) => {
+    const transport = openRemoteTransport({ room, keys: { [teamId]: key } }, (message) => {
       if (message.type === 'STATE') {
         lastHeard = Date.now();
         versionRef.current = message.snapshot.v;

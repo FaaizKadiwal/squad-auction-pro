@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { Team, ToastType } from '@/types';
 import type { RemoteSession } from '@/types/remote';
 import { buildCaptainLink } from '@/utils/remote';
+import { isOnlineLinkConfigured } from '@/utils/remoteTransport';
 import { teamLabel } from '@/utils/format';
 import { Icon } from '@/components/Icon/Icon';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
@@ -26,6 +27,8 @@ export function CaptainDevices({ session, teams, connectedTeamIds, onEnable, onD
   const [open, setOpen] = useState(false);
   const [confirmingOff, setConfirmingOff] = useState(false);
   const panelId = useId();
+  const online = isOnlineLinkConfigured();
+  const onThisComputerOnly = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
   const linkFor = (teamId: number) =>
     session
@@ -68,8 +71,12 @@ export function CaptainDevices({ session, teams, connectedTeamIds, onEnable, onD
       {session && open && (
         <div id={panelId} className={styles.panel}>
           <p className={styles.note}>
-            Each captain opens their own team's link. The link is that team's key, so give it only to that captain.
-            For now a link opens only in this browser on this computer — phones need the online connection, which is not set up yet.
+            Each captain opens their own team's link. The link is that team's key, so send it only to that captain.{' '}
+            {!online
+              ? 'The online connection is not set up, so a link opens only in this browser on this computer.'
+              : onThisComputerOnly
+                ? 'This page is running on this computer only, so these links will not open on a phone — open the hosted address and make the links there.'
+                : 'Links open on any phone or computer with internet.'}
           </p>
           <ul className={styles.list}>
             {teams.map((team) => {

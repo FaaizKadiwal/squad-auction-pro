@@ -30,7 +30,7 @@ export function CaptainApp() {
     return <Notice title="This link no longer works" body="Ask the organiser for your team's current link." />;
   }
   if (!snapshot) {
-    return <Notice busy title="Connecting" body="Waiting for the organiser's screen. Keep this page open." />;
+    return <Notice busy title="Connecting" body="Waiting for the organiser's screen. If this takes more than a few seconds, ask the organiser to check that captain devices are on and that this is your team's current link." />;
   }
   return (
     <CaptainScreen
