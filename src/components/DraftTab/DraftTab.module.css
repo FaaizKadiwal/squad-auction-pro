@@ -22,13 +22,13 @@
   align-items: center;
   gap: 7px;
   padding: 11px 20px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   border: 1px solid var(--border);
-  transition: filter var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .primaryBtn { background: var(--accent); color: #000; border-color: var(--accent); }
 .primaryBtn:hover:not(:disabled) { filter: brightness(1.1); }
@@ -79,14 +79,14 @@
   align-items: center;
   gap: 8px;
   padding: 10px 18px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   border: 1px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
-  transition: background var(--transition-fast);
+  transition: var(--transition-control);
 }
 .shuffleBtn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .seedNote { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
@@ -130,7 +130,7 @@
   border-top: 3px solid var(--border);
   border-radius: var(--radius-md);
 }
-.captainReveal { animation: captainIn 0.45s ease-out both; }
+.captainReveal { animation: captainIn 0.45s var(--ease-out) both; }
 @keyframes captainIn {
   from { opacity: 0; transform: translateY(10px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -314,7 +314,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--transition-fast);
+  transition: var(--transition-control);
 }
 .undoBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--warning) 16%, transparent); }
 .undoBtn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -332,7 +332,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .liveBtn:hover { color: var(--accent); border-color: var(--accent); }
 
@@ -370,7 +370,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface2);
-  transition: background var(--transition-fast);
+  transition: var(--transition-control);
 }
 .poolRow:hover { background: var(--surface3); }
 .poolInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -389,7 +389,7 @@
   font-size: 12px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: filter var(--transition-fast);
+  transition: var(--transition-control);
 }
 .pickBtn:hover { filter: brightness(1.3); }
 
@@ -425,10 +425,10 @@
 .matrixWrap { overflow-x: auto; }
 .matrix { border-collapse: collapse; font-size: 11px; width: 100%; }
 .matrix th, .matrix td { padding: 5px 7px; text-align: center; border: 1px solid var(--border); white-space: nowrap; }
-.matrix thead th { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+.matrix thead th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
 .matrixCorner { color: var(--muted); }
 .matrixRnd { font-family: var(--font-mono); font-weight: 700; }
-.matrixCat { font-size: 8px; opacity: 0.7; margin-left: 3px; }
+.matrixCat { font-size: 9px; opacity: 0.7; margin-left: 3px; }
 .matrixCell {
   color: color-mix(in srgb, var(--cell-color) 85%, var(--text));
   max-width: 90px;
@@ -467,3 +467,11 @@
   .clockBar { padding: 14px; }
   .finalStats { gap: 20px; }
 }
+
+/* ─── Motion ─────────────────────────────────────────────────────────────────
+   The team on the clock is keyed by id, so the row plays once per turn. */
+@keyframes clockIn {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+.clockTeam    { transition: border-color 0.35s ease; }
+.clockTeamRow { animation: clockIn 0.4s var(--ease-out) backwards; }

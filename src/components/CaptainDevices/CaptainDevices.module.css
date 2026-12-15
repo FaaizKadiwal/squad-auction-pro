@@ -28,7 +28,7 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .btn:hover { border-color: var(--accent); }
 .btnPrimary { border-color: var(--accent); background: var(--accent); color: #000; }

@@ -1,0 +1,321 @@
+/* "A player joins a team" — the card on the left, the announcement on the right.
+   One timeline runs both: `--front-at` is the moment the card shows its front,
+   and everything that names the player waits for it. */
+
+.reveal {
+  --team: var(--accent);
+  --front-at: 1500ms;
+  --card-w: min(28vw, calc((100vh - 230px) * 5 / 7));
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  align-items: center;
+  column-gap: clamp(24px, 4vw, 96px);
+  padding: clamp(16px, 3vh, 48px) clamp(24px, 5vw, 120px);
+  overflow: hidden;
+}
+
+/* ─── Atmosphere: an angled panel + a glow, both in the team's colour ────────── */
+
+.slab {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--team) 32%, transparent) 0%,
+    color-mix(in srgb, var(--team) 9%, transparent) 60%,
+    transparent 100%);
+  clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%);
+  animation: slabIn 0.8s var(--ease-out) both;
+}
+
+.glow {
+  position: absolute;
+  left: 24%;
+  top: 50%;
+  width: 80vh;
+  height: 80vh;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--team) 38%, transparent) 0%, transparent 66%);
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes slabIn {
+  from { transform: translateX(-102%); }
+  to   { transform: translateX(0); }
+}
+@keyframes breathe {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
+}
+
+/* ─── The card ───────────────────────────────────────────────────────────────── */
+
+.cardCol {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.cardEnter {
+  width: var(--card-w);
+  perspective: 1800px;
+  animation:
+    cardEnter 0.55s var(--ease-out) both,
+    cardFloat 6s ease-in-out calc(var(--front-at) + 900ms) infinite;
+}
+
+.flip {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: flip calc(var(--front-at) + 400ms) both;
+}
+
+.front,
+.back {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.front { --sheen-delay: calc(var(--front-at) + 250ms); }
+
+.back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5% / 3.5714%;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 2.5%, transparent 2.5% 9%),
+    linear-gradient(165deg, color-mix(in srgb, var(--team) 78%, #05050a), color-mix(in srgb, var(--team) 28%, #05050a));
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.22),
+    0 24px 70px rgba(0, 0, 0, 0.55);
+}
+.back img {
+  width: 54%;
+  max-height: 54%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5));
+}
+.back span {
+  font-family: var(--font-display);
+  font-size: calc(var(--card-w) * 0.34);
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(8%) scale(0.86); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cardFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-1.2%); }
+}
+/* Lands on its back, holds a beat, then turns over. */
+@keyframes flip {
+  0%   { transform: rotateY(180deg) rotateZ(-4deg) scale(1);    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  25%  { transform: rotateY(180deg) rotateZ(0deg)  scale(1);    animation-timing-function: ease-in-out; }
+  48%  { transform: rotateY(180deg) rotateZ(0deg)  scale(1.03); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  100% { transform: rotateY(0deg)   rotateZ(0deg)  scale(1); }
+}
+
+/* ─── The announcement ───────────────────────────────────────────────────────── */
+
+.info {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(8px, 1.5vh, 20px);
+}
+
+/* Lines that may be read before the card turns, and lines that wait for it. */
+.early { animation: rise 0.6s var(--ease-out) calc(150ms + var(--i, 0) * 180ms) both; }
+.late  { animation: rise 0.6s var(--ease-out) calc(var(--front-at) + var(--i, 0) * 110ms) both; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(0.6em); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: clamp(13px, 1.25vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.teamLine {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.4vw, 68px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--team) 82%, #fff);
+}
+
+/* The name comes up from behind its own baseline. */
+.playerName {
+  overflow: hidden;
+  padding-block: 0.05em;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 8.2vw, 176px);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
+.playerName[data-long] { font-size: clamp(46px, 6.2vw, 132px); }
+.playerName span {
+  display: block;
+  animation: nameUp 0.75s var(--ease-out) var(--front-at) both;
+}
+@keyframes nameUp {
+  from { transform: translateY(105%); }
+  to   { transform: translateY(0); }
+}
+
+.tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(10px, 1.2vw, 22px);
+}
+.catChip {
+  padding: 0.2em 1.1em;
+  border: 2px solid;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.9vw, 38px);
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.desc {
+  font-size: clamp(15px, 1.5vw, 28px);
+  color: var(--text-secondary);
+}
+
+.rule {
+  width: min(100%, 36vw);
+  height: 2px;
+  margin-block: clamp(2px, 0.6vh, 8px);
+  background: linear-gradient(90deg, var(--team), transparent);
+  transform-origin: left center;
+  animation: ruleGrow 0.7s var(--ease-out) calc(var(--front-at) + 200ms) both;
+}
+@keyframes ruleGrow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* Draft: who leads the team */
+.captain,
+.price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.captainLabel,
+.priceLabel {
+  font-size: clamp(11px, 0.95vw, 18px);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.captainName {
+  font-size: clamp(18px, 2vw, 38px);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Auction: what they paid */
+.priceValue {
+  font-family: var(--font-mono);
+  font-size: clamp(40px, 5vw, 104px);
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--team) 82%, #fff);
+  text-shadow: 0 0 40px color-mix(in srgb, var(--team) 45%, transparent);
+}
+.priceValue small {
+  margin-left: 0.35em;
+  font-size: 0.38em;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+/* ─── SOLD stamp ─────────────────────────────────────────────────────────────── */
+
+.stampArea {
+  position: relative;
+  display: inline-flex;
+}
+.stamp {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 6.4vw, 132px);
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: var(--success);
+  text-shadow: 0 0 44px color-mix(in srgb, var(--success) 50%, transparent);
+  animation: stamp 0.55s var(--ease-out) 0.1s both;
+}
+@keyframes stamp {
+  from { opacity: 0; transform: scale(2.6) rotate(-10deg); filter: blur(8px); }
+  to   { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+}
+
+.spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(5px, 0.45vw);
+  height: max(5px, 0.45vw);
+  margin: calc(max(5px, 0.45vw) / -2);
+  border-radius: 50%;
+  background: var(--success);
+  opacity: 0;
+  animation: spark 0.9s ease-out calc(0.32s + var(--i, 0) * 18ms) both;
+}
+.spark:nth-child(even) { background: var(--team); }
+.spark:nth-child(3n)   { background: #fff; }
+@keyframes spark {
+  from { opacity: 1; transform: rotate(var(--angle)) translateX(0) scale(1.3); }
+  to   { opacity: 0; transform: rotate(var(--angle)) translateX(var(--dist)) scale(0); }
+}
+
+/* ─── A tall screen: card above, announcement below ──────────────────────────── */
+
+@media (max-aspect-ratio: 1/1) {
+  .reveal {
+    --card-w: min(52vw, calc((100vh - 230px) * 0.52 * 5 / 7));
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    row-gap: 3vh;
+    text-align: center;
+  }
+  .info { align-items: center; }
+  .tags { justify-content: center; }
+  .slab { width: 100%; clip-path: polygon(0 0, 100% 0, 100% 36%, 0 50%); }
+  .glow { left: 50%; top: 30%; }
+  .rule { width: 60vw; transform-origin: center; background: linear-gradient(90deg, transparent, var(--team), transparent); }
+  .playerName { font-size: clamp(40px, 11vw, 120px); }
+}

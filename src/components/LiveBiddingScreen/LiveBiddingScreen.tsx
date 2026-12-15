@@ -140,7 +140,7 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
 
           {/* Leading team - prominent display */}
           {leadingTeam ? (
-            <div className={styles.leadingTeam} style={{ '--lead-color': leadingTeam.color } as React.CSSProperties}>
+            <div key={leadingTeam.id} className={styles.leadingTeam} style={{ '--lead-color': leadingTeam.color } as React.CSSProperties}>
               <Avatar src={leadingTeam.logoBase64} name={leadingTeam.name} size={52} color={leadingTeam.color} square />
               <div className={styles.leadingInfo}>
                 <span className={styles.leadingLabel}>LEADING BID</span>
@@ -182,7 +182,7 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
       {/* ── RIGHT: Team panels ── */}
       <div className={styles.rightPanel}>
         <div className={styles.teamsPanelTitle}>TEAMS</div>
-        <div className={styles.teamsList}>
+        <div className={styles.teamsList} style={{ '--cols': teams.length > 6 ? 2 : 1 } as React.CSSProperties}>
           {teamBudgets.map(({ team, remaining, slotsLeft, cap, isLeading, capStatus, bidInfo }) => {
             const capPct = cap > 0 ? Math.min(100, Math.round((cap / config.budget) * 100)) : 0;
             return (

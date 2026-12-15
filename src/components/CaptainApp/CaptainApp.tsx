@@ -8,6 +8,8 @@ import { withAlpha } from '@/utils/color';
 import { useCaptainClient, type CaptainStatus, type PickAttempt } from '@/hooks/useCaptainClient';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
+import { Loader } from '@/components/Loader/Loader';
+import { PlayerCard } from '@/components/PlayerCard/PlayerCard';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { CategoryPills } from '@/components/CategoryPills/CategoryPills';
 import styles from './CaptainApp.module.css';
@@ -47,11 +49,12 @@ export function CaptainApp() {
 function Notice({ title, body, busy = false }: { title: string; body: string; busy?: boolean }) {
   return (
     <main className={styles.notice} role="status">
-      <span className={`${styles.noticeIcon} ${busy ? styles.spin : ''}`} aria-hidden="true">
-        <Icon name={busy ? 'refresh' : 'alert-circle'} size={32} />
-      </span>
+      {busy
+        ? <Loader size={76}><Icon name="shield" strokeWidth={1.5} /></Loader>
+        : <span className={styles.noticeIcon} aria-hidden="true"><Icon name="alert-circle" size={36} /></span>}
       <h1 className={styles.noticeTitle}>{title}</h1>
       <p className={styles.noticeBody}>{body}</p>
+      <span className={styles.noticeBrand}>{APP_NAME}</span>
     </main>
   );
 }
@@ -72,6 +75,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState<Player | null>(null);
   const live = status === 'live';
+  const squadSize = getSquadSize(config);
 
   // A buzz when the turn arrives, where the device supports it. Browsers refuse
   // (and log a warning) until the page has been touched once, so ask first.
@@ -89,7 +93,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
   // A success message clears itself; a failure stays until dismissed.
   useEffect(() => {
     if (attempt.status !== 'done') return;
-    const timer = window.setTimeout(onClearAttempt, 5000);
+    const timer = window.setTimeout(onClearAttempt, 6000);
     return () => window.clearTimeout(timer);
   }, [attempt.status, onClearAttempt]);
 
@@ -97,6 +101,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
     return <Notice title="This team is no longer in the tournament" body="Ask the organiser for a new link." />;
   }
 
+  const drafting = view.phase === 'drafting' && !!ctx && !ctx.complete;
   let headline: string;
   let detail: string;
   if (view.phase === 'none') {
@@ -110,7 +115,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
     detail = 'Keep this page open — you will pick here when it is your turn.';
   } else if (myTurn) {
     headline = 'Your pick';
-    detail = `Round ${ctx.round} of ${view.totalRounds} · Pick ${ctx.pickNumber} of ${ctx.totalPicks}`;
+    detail = `Choose a ${ctx.category} player below.`;
   } else {
     headline = view.onClockTeam ? `${teamLabel(view.onClockTeam)} is picking` : 'Waiting';
     detail = view.picksUntilMyTurn === null
@@ -123,10 +128,20 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
   const query = search.trim().toLowerCase();
   const shown = query ? view.available.filter((p) => p.name.toLowerCase().includes(query)) : view.available;
   const catStyle = view.browseCategory ? getCategoryStyle(config, view.browseCategory) : null;
-  const playerName = (id: number) => snapshot.players.find((p) => p.id === id)?.name ?? 'That player';
+
+  // The pick this device just made, once the organiser's screen has it.
+  const wonIndex = attempt.status === 'done' ? snapshot.soldPlayers.findIndex((p) => p.id === attempt.playerId) : -1;
+  const won = wonIndex >= 0 ? snapshot.soldPlayers[wonIndex] : null;
+
+  const pageVars = {
+    '--team-color': team.color,
+    '--clock-color': myTurn ? 'var(--success)' : view.onClockTeam?.color ?? 'var(--accent)',
+  } as React.CSSProperties;
 
   return (
-    <main className={styles.page} style={{ '--team-color': team.color } as React.CSSProperties} aria-label="Captain screen">
+    <main className={styles.page} style={pageVars} aria-label="Captain screen">
+      <div className={styles.backdrop} aria-hidden="true" />
+
       <header className={styles.top}>
         <span className={styles.tournament}>{config.tournamentName || APP_NAME}</span>
         <span className={styles.conn} data-state={status} role="status">
@@ -135,104 +150,151 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
         </span>
       </header>
 
-      <section className={styles.teamCard} aria-label="Your team">
-        <Avatar src={null} name={team.name} size={48} color={team.color} square />
-        <div className={styles.teamText}>
-          <div className={styles.teamName}>{teamLabel(team)}</div>
-          {team.captain && <div className={styles.teamCaptain}>Captain · {team.captain}</div>}
-        </div>
-      </section>
-
-      <section className={`${styles.statusCard} ${myTurn ? styles.statusMine : ''}`} aria-live="polite">
-        <h1 className={styles.headline}>{headline}</h1>
-        <p className={styles.detail}>{detail}</p>
-      </section>
-
-      {attempt.status === 'done' && (
-        <div className={styles.banner} data-tone="ok" role="status">
-          <Icon name="check-circle" size={16} />
-          <span>{playerName(attempt.playerId)} is yours.</span>
-        </div>
-      )}
-      {attempt.status === 'failed' && (
-        <div className={styles.banner} data-tone="warn" role="alert">
-          <Icon name="alert-triangle" size={16} />
-          <span>{attempt.error}</span>
-          <button className={styles.bannerClose} onClick={onClearAttempt} aria-label="Dismiss this message">
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      )}
-
-      {view.browseCategory && catStyle && (
-        <section className={styles.card} aria-label={`Available ${view.browseCategory} players`}>
-          <div className={styles.cardHead}>
-            <h2 className={styles.sectionTitle}>{myTurn ? 'Choose a player' : 'Your next pick comes from'}</h2>
-            <span
-              className={styles.catPill}
-              style={{ color: catStyle.color, background: catStyle.bg, borderColor: withAlpha(catStyle.color, 0.25) }}
-            >
-              {view.browseCategory} · {view.available.length}
-            </span>
-          </div>
-          <input
-            className={styles.search}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search players"
-            aria-label="Search players"
-          />
-          {myTurn && !live && (
-            <p className={styles.hint}>Reconnecting — you can pick as soon as the connection is back.</p>
-          )}
-          <ul className={styles.playerList}>
-            {shown.map((p) => (
-              <li key={p.id} className={styles.playerRow}>
-                <div className={styles.playerText}>
-                  <span className={styles.playerName}>{p.name}</span>
-                  {p.description && <span className={styles.playerDesc}>{p.description}</span>}
-                </div>
-                {myTurn && (
-                  <button
-                    className={styles.pickBtn}
-                    onClick={() => setPending(p)}
-                    disabled={!live || attempt.status === 'sending'}
-                    aria-label={`Pick ${p.name}`}
-                  >
-                    {attempt.status === 'sending' && attempt.playerId === p.id ? 'Sending…' : 'Pick'}
-                  </button>
-                )}
-              </li>
-            ))}
-            {shown.length === 0 && (
-              <li className={styles.empty}>{query ? 'No player matches that search.' : 'No players left in this category.'}</li>
+      <div className={styles.columns}>
+        <div className={styles.colMain}>
+          <section className={styles.statusCard} data-mine={myTurn || undefined} aria-live="polite">
+            {drafting && ctx && (
+              <div className={styles.statusMeta}>
+                <span>Round {ctx.round} / {view.totalRounds}</span>
+                <span>Pick {ctx.pickNumber} / {ctx.totalPicks}</span>
+              </div>
             )}
-          </ul>
-        </section>
-      )}
+            <h1 className={styles.headline} key={headline}>{headline}</h1>
+            <p className={styles.detail}>{detail}</p>
+            {drafting && ctx && (
+              <div className={styles.progress} aria-hidden="true">
+                <span style={{ width: `${((ctx.pickNumber - 1) / ctx.totalPicks) * 100}%` }} />
+              </div>
+            )}
+          </section>
 
-      <section className={styles.card} aria-label="Your squad">
-        <div className={styles.cardHead}>
-          <h2 className={styles.sectionTitle}>Your squad</h2>
-          <span className={styles.count}>{view.squad.length} / {getSquadSize(config)}</span>
+          {won && (
+            <section className={styles.wonCard} role="status">
+              <div className={styles.wonArt}>
+                <PlayerCard
+                  name={won.name}
+                  category={won.category}
+                  categoryColor={getCategoryStyle(config, won.category).color}
+                  photo={null}
+                  teamName={teamLabel(team)}
+                  teamColor={team.color}
+                  teamLogo={null}
+                  meta={`Pick ${wonIndex + 1}`}
+                  sheen
+                />
+              </div>
+              <div className={styles.wonText}>
+                <span className={styles.wonLabel}><Icon name="check-circle" size={14} /> Pick confirmed</span>
+                <span className={styles.wonName}>{won.name} is yours.</span>
+                <span className={styles.wonSub}>{won.category} · Round {Math.floor(wonIndex / config.totalTeams) + 1}</span>
+              </div>
+            </section>
+          )}
+          {attempt.status === 'done' && !won && (
+            <div className={styles.banner} data-tone="ok" role="status">
+              <Icon name="check-circle" size={16} />
+              <span>Your pick is in.</span>
+            </div>
+          )}
+          {attempt.status === 'failed' && (
+            <div className={styles.banner} data-tone="warn" role="alert">
+              <Icon name="alert-triangle" size={16} />
+              <span>{attempt.error}</span>
+              <button className={styles.bannerClose} onClick={onClearAttempt} aria-label="Dismiss this message">
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+          )}
+
+          {view.browseCategory && catStyle && (
+            <section className={styles.card} aria-label={`Available ${view.browseCategory} players`}>
+              <div className={styles.cardHead}>
+                <h2 className={styles.sectionTitle}>{myTurn ? 'Choose a player' : 'Your next pick comes from'}</h2>
+                <span
+                  className={styles.catPill}
+                  style={{ color: catStyle.color, background: catStyle.bg, borderColor: withAlpha(catStyle.color, 0.25) }}
+                >
+                  {view.browseCategory} · {view.available.length}
+                </span>
+              </div>
+              <input
+                className={styles.search}
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search players"
+                aria-label="Search players"
+              />
+              {myTurn && !live && (
+                <p className={styles.hint}>Reconnecting — you can pick as soon as the connection is back.</p>
+              )}
+              <ul className={styles.playerList}>
+                {shown.map((p, i) => (
+                  <li key={p.id} className={styles.playerRow} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
+                    <Avatar src={null} name={p.name} size={38} color={catStyle.color} />
+                    <div className={styles.playerText}>
+                      <span className={styles.playerName}>{p.name}</span>
+                      {p.description && <span className={styles.playerDesc}>{p.description}</span>}
+                    </div>
+                    {myTurn && (
+                      <button
+                        className={styles.pickBtn}
+                        onClick={() => setPending(p)}
+                        disabled={!live || attempt.status === 'sending'}
+                        aria-label={`Pick ${p.name}`}
+                      >
+                        {attempt.status === 'sending' && attempt.playerId === p.id ? 'Sending…' : 'Pick'}
+                      </button>
+                    )}
+                  </li>
+                ))}
+                {shown.length === 0 && (
+                  <li className={styles.empty}>{query ? 'No player matches that search.' : 'No players left in this category.'}</li>
+                )}
+              </ul>
+            </section>
+          )}
         </div>
-        {view.squad.length > 0 && (
-          <div className={styles.pills}>
-            <CategoryPills teamId={team.id} soldPlayers={snapshot.soldPlayers} config={config} />
-          </div>
-        )}
-        <ol className={styles.squadList}>
-          {view.squad.map((p, i) => (
-            <li key={p.id} className={styles.squadRow}>
-              <span className={styles.squadNum}>{i + 1}</span>
-              <span className={styles.playerName}>{p.name}</span>
-              <span className={styles.squadCat} style={{ color: getCategoryStyle(config, p.category).color }}>{p.category}</span>
-            </li>
-          ))}
-          {view.squad.length === 0 && <li className={styles.empty}>No picks yet.</li>}
-        </ol>
-      </section>
+
+        <div className={styles.colSide}>
+          <section className={styles.teamCard} aria-label="Your team">
+            <Avatar src={null} name={team.name} size={52} color={team.color} square />
+            <div className={styles.teamText}>
+              <div className={styles.teamName}>{teamLabel(team)}</div>
+              {team.captain && <div className={styles.teamCaptain}>Captain · {team.captain}</div>}
+            </div>
+            <span className={styles.count}>{view.squad.length}<i>/{squadSize}</i></span>
+          </section>
+
+          <section className={styles.card} aria-label="Your squad">
+            <div className={styles.cardHead}>
+              <h2 className={styles.sectionTitle}>Your squad</h2>
+              {view.squad.length > 0 && (
+                <div className={styles.pills}>
+                  <CategoryPills teamId={team.id} soldPlayers={snapshot.soldPlayers} config={config} />
+                </div>
+              )}
+            </div>
+            <ol className={styles.squadList}>
+              {Array.from({ length: Math.max(squadSize, view.squad.length) }, (_, i) => {
+                const p = view.squad[i];
+                return p ? (
+                  <li key={p.id} className={styles.squadRow}>
+                    <span className={styles.squadNum}>{i + 1}</span>
+                    <span className={styles.playerName}>{p.name}</span>
+                    <span className={styles.squadCat} style={{ color: getCategoryStyle(config, p.category).color }}>{p.category}</span>
+                  </li>
+                ) : (
+                  <li key={`open-${i}`} className={`${styles.squadRow} ${styles.squadOpen}`} aria-label="Open slot">
+                    <span className={styles.squadNum}>{i + 1}</span>
+                    <span className={styles.squadLine} />
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
+      </div>
 
       {pending && ctx && (
         <ConfirmDialog

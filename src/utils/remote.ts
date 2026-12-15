@@ -64,7 +64,7 @@ export function buildSnapshot(
   return {
     v,
     config: { ...config, logoBase64: null },
-    teams: teams.map((t) => ({ ...t, logoBase64: null, captainBase64: null })),
+    teams: teams.map((t) => ({ ...t, logoBase64: null, captainBase64: null, cardBase64: null })),
     players: players.map((p) => ({ ...p, photoBase64: null })),
     soldPlayers: soldPlayers.map((p) => ({ ...p, photoBase64: null })),
     draftState,

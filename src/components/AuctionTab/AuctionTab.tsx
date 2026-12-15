@@ -258,7 +258,7 @@ export function AuctionTab({
             <div className={styles.stageGlow} aria-hidden="true" />
 
             {!currentPlayer && (
-              <div className={styles.stageContent}>
+              <div className={styles.stageContent} key="empty">
                 <div className={styles.emptyStage}>
                   <div className={styles.emptyIcon} aria-hidden="true"><Icon name="crosshair" size={40} /></div>
                   <p className={styles.emptyTitle}>Select a player to open bidding</p>
@@ -284,7 +284,7 @@ export function AuctionTab({
             )}
 
             {currentPlayer && (
-              <div className={styles.stageContent}>
+              <div className={styles.stageContent} key={currentPlayer.id}>
                 {/* Player photo */}
                 {(() => {
                   const catStyle = getCategoryStyle(config, currentPlayer.category);
@@ -329,10 +329,10 @@ export function AuctionTab({
                 {/* Current bid */}
                 <div className={styles.bidDisplay}>
                   <div className={styles.bidLabel}>Current Bid</div>
-                  <div className={styles.bidAmount} style={{ color: leadingTeam?.color ?? 'var(--accent)' }}>
+                  <div key={currentBid} className={styles.bidAmount} style={{ color: leadingTeam?.color ?? 'var(--accent)' }}>
                     {formatPts(currentBid)} pts
                   </div>
-                  <div className={styles.bidLeader}>
+                  <div key={leadingTeam?.id ?? 'none'} className={styles.bidLeader}>
                     {leadingTeam ? (
                       <>
                         <Avatar src={leadingTeam.logoBase64} name={leadingTeam.name} size={18} color={leadingTeam.color} square />

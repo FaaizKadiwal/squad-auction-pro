@@ -64,7 +64,7 @@
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.08);
   border-left: 3px solid var(--desc-color, var(--accent));
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .playerDescQuote {
@@ -111,47 +111,47 @@
 
 .btnSold {
   padding: 11px 24px; background: var(--success); color: #000;
-  border: none; border-radius: 8px; font-family: var(--font-body);
-  font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.15s;
+  border: none; border-radius: var(--radius-control); font-family: var(--font-body);
+  font-size: 14px; font-weight: 700; cursor: pointer; transition: var(--transition-control);
 }
 .btnSold:not(:disabled):hover { background: var(--success-hover); }
 .btnSold:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .btnUnsold {
   padding: 11px 18px; background: var(--danger); color: #fff;
-  border: none; border-radius: 8px; font-family: var(--font-body);
-  font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s;
+  border: none; border-radius: var(--radius-control); font-family: var(--font-body);
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition-control);
 }
 .btnUnsold:hover { background: var(--danger-hover); }
 
 .btnUndo {
   padding: 11px 18px; background: rgba(255,165,2,0.1); color: var(--warning);
-  border: 1px solid rgba(255,165,2,0.3); border-radius: 8px; font-family: var(--font-body);
-  font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  border: 1px solid rgba(255,165,2,0.3); border-radius: var(--radius-control); font-family: var(--font-body);
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition-control);
 }
 .btnUndo:hover:not(:disabled) { background: rgba(255,165,2,0.2); border-color: var(--warning); }
 .btnUndo:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .btnRestart {
   padding: 11px 18px; background: rgba(0,212,255,0.08); color: var(--accent);
-  border: 1px solid rgba(0,212,255,0.25); border-radius: 8px; font-family: var(--font-body);
-  font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  border: 1px solid rgba(0,212,255,0.25); border-radius: var(--radius-control); font-family: var(--font-body);
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition-control);
 }
 .btnRestart:hover { background: rgba(0,212,255,0.18); border-color: var(--accent); }
 
 .btnCancel {
   padding: 11px 18px; background: var(--surface2); color: var(--text);
-  border: 1px solid var(--border); border-radius: 8px; font-family: var(--font-body);
-  font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  border: 1px solid var(--border); border-radius: var(--radius-control); font-family: var(--font-body);
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition-control);
 }
 .btnCancel:hover { border-color: var(--accent); color: var(--accent); }
 
 .btnUndoSale {
   margin-top: 16px; padding: 10px 20px;
   background: rgba(255,165,2,0.08); color: var(--warning);
-  border: 1px solid rgba(255,165,2,0.25); border-radius: 8px;
+  border: 1px solid rgba(255,165,2,0.25); border-radius: var(--radius-control);
   font-family: var(--font-body); font-size: 13px; font-weight: 600;
-  cursor: pointer; transition: all 0.15s;
+  cursor: pointer; transition: var(--transition-control);
 }
 .btnUndoSale:hover { background: rgba(255,165,2,0.18); border-color: var(--warning); }
 
@@ -171,8 +171,8 @@
 .poolTitle { font-family: var(--font-display); font-size: 17px; letter-spacing: 1px; color: var(--accent); }
 .filterRow { display: flex; gap: 6px; flex-wrap: wrap; }
 .filterBtn {
-  padding: 4px 12px; border-radius: 6px; font-family: var(--font-body);
-  font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: 1px solid;
+  padding: 4px 12px; border-radius: var(--radius-sm); font-family: var(--font-body);
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: var(--transition-control); border: 1px solid;
 }
 
 .poolSearch {
@@ -201,8 +201,8 @@
 
 .openBidBtn {
   padding: 4px 12px; background: var(--accent); color: #000;
-  border: none; border-radius: 6px; font-family: var(--font-body);
-  font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.15s;
+  border: none; border-radius: var(--radius-sm); font-family: var(--font-body);
+  font-size: 11px; font-weight: 700; cursor: pointer; transition: var(--transition-control);
 }
 .openBidBtn:hover:not(:disabled) { background: var(--accent-hover); }
 .openBidBtn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -214,7 +214,7 @@
 }
 .logScroll { max-height: 150px; overflow-y: auto; }
 .logEntry {
-  padding: 5px 8px; border-radius: 6px; font-size: 11px;
+  padding: 5px 8px; border-radius: var(--radius-sm); font-size: 11px;
   background: var(--surface2); margin-bottom: 3px;
   display: flex; justify-content: space-between; align-items: center;
   font-family: var(--font-mono); gap: 8px;
@@ -241,7 +241,7 @@
 
 .sbTeamHeader { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .sbTeamInfo   {}
-.sbLeadTag    { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1; }
+.sbLeadTag    { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1; }
 .sbTeamName   { font-weight: 600; font-size: 13px; }
 .sbCaptain    { font-size: 10px; color: var(--muted); }
 
@@ -255,7 +255,7 @@
 .progressBar { height: 100%; border-radius: 20px; transition: width 0.4s ease; }
 
 .capDetailRow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
-.capDetailLabel { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.capDetailLabel { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
 
 .capPill {
   display: inline-flex; align-items: center; padding: 2px 7px;
@@ -265,10 +265,10 @@
 .capWarn   { background: rgba(255,165,2,.08);   border: 1px solid rgba(255,165,2,.3);  color: var(--warning); }
 .capDanger { background: rgba(255,71,87,.08);   border: 1px solid rgba(255,71,87,.3);  color: var(--danger); }
 
-.reserveNote { font-size: 9px; color: var(--muted); margin-bottom: 5px; }
+.reserveNote { font-size: 10px; color: var(--muted); margin-bottom: 5px; }
 
 .catBadges { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 3px; }
-.catBadge  { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 700; }
+.catBadge  { font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 700; }
 
 .needsRow {
   display: flex;
@@ -287,13 +287,13 @@
   border-radius: 10px; padding: 10px; margin-top: 10px;
 }
 .unsoldTitle {
-  font-size: 9px; color: var(--muted); font-weight: 700;
+  font-size: 10px; color: var(--muted); font-weight: 700;
   letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px;
 }
 .unsoldChip {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 8px; background: var(--surface2);
-  border: 1px solid var(--border); border-radius: 6px; font-size: 11px; margin: 2px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; margin: 2px;
 }
 
 /* ─── Category badge ─────────────────────────────────────────────────────────── */
@@ -313,7 +313,7 @@
 .btnLiveSquads, .btnLiveIdle {
   font-size: 12px; padding: 6px 14px; border-radius: var(--radius-sm);
   background: var(--surface2); color: var(--text-secondary);
-  border: 1px solid var(--border); cursor: pointer; transition: all 0.15s;
+  border: 1px solid var(--border); cursor: pointer; transition: var(--transition-control);
 }
 .btnLiveSquads:hover, .btnLiveIdle:hover {
   background: var(--surface3); color: var(--text); border-color: var(--accent);
@@ -341,3 +341,19 @@
   .btnSold, .btnUnsold, .btnUndo, .btnRestart, .btnCancel { font-size: 12px; padding: 9px 14px; }
   .btnUndoSale { font-size: 12px; padding: 8px 16px; }
 }
+
+/* ─── Motion ─────────────────────────────────────────────────────────────────
+   Each plays once, on the element React has just mounted (they are keyed by
+   player / bid / leading team), and leaves nothing behind. */
+@keyframes stageIn {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes bidTick {
+  from { transform: scale(1.09); filter: brightness(1.5); }
+}
+@keyframes leaderIn {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.stageContent { animation: stageIn 0.4s var(--ease-out) backwards; }
+.bidAmount    { animation: bidTick 0.32s var(--ease-out) backwards; font-variant-numeric: tabular-nums; }
+.bidLeader    { animation: leaderIn 0.3s var(--ease-out) backwards; }

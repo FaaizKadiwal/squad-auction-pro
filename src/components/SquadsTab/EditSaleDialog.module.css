@@ -48,7 +48,7 @@
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .closeBtn:hover { color: var(--text); border-color: var(--border-light); }
 
@@ -116,12 +116,12 @@
   justify-content: center;
   gap: 6px;
   padding: 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
   border: 1px solid var(--border);
-  transition: filter var(--transition-fast), color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .cancelBtn { background: var(--surface2); color: var(--text-secondary); }
 .cancelBtn:hover { color: var(--text); }
@@ -144,7 +144,7 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast);
+  transition: var(--transition-control);
 }
 .returnLink:hover { color: var(--danger); border-color: var(--danger); }
 
@@ -165,13 +165,30 @@
   justify-content: center;
   gap: 6px;
   padding: 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
   background: var(--danger);
   color: #fff;
   border: 1px solid var(--danger);
-  transition: filter var(--transition-fast);
+  transition: var(--transition-control);
 }
 .returnBtn:hover { filter: brightness(1.1); }
+
+/* ─── Entrance ────────────────────────────────────────────────────────────────
+   Only `from` frames, so nothing stays on the panel once it has arrived. */
+@keyframes overlayIn {
+  from { opacity: 0; }
+}
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+.overlay {
+  animation: overlayIn 0.2s ease backwards;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.panel {
+  animation: panelIn 0.34s var(--ease-out) backwards;
+}

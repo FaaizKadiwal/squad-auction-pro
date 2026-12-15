@@ -94,7 +94,7 @@ export function Header({ activeTab, onTabChange, soldPlayers, onReset, onEditCon
       <div className={styles.statsWrap} aria-live="polite">
         <div className={styles.statItem}>
           <span className={styles.statLabel}>{isDraft ? 'Drafted' : 'Sold'}</span>
-          <span className={styles.statValue} style={{ color: 'var(--success)' }}>
+          <span key={soldPlayers.length} className={styles.statValue} style={{ color: 'var(--success)' }}>
             {soldPlayers.length} / {totalPlayers}
           </span>
         </div>
@@ -103,7 +103,7 @@ export function Header({ activeTab, onTabChange, soldPlayers, onReset, onEditCon
             <div className={styles.divider} aria-hidden="true" />
             <div className={styles.statItem}>
               <span className={styles.statLabel}>Total Spent</span>
-              <span className={styles.statValue} style={{ color: 'var(--accent)' }}>
+              <span key={totalSpent} className={styles.statValue} style={{ color: 'var(--accent)' }}>
                 {formatPts(totalSpent)} pts
               </span>
             </div>

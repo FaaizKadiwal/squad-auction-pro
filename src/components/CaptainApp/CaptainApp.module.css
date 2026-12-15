@@ -1,27 +1,73 @@
-/* The captain's screen — built for a phone held in one hand: one column, large
-   touch targets, nothing that needs a sideways scroll. */
+/* The captain's screen. Built for a phone held in one hand — one column, large
+   touch targets, nothing that scrolls sideways — and it opens out to two
+   columns on a tablet or laptop. Same surfaces, accent and motion as the
+   organiser's screen and the projector. */
+
+/* The angle of the "your pick" border light. Registered so it can animate;
+   where @property is not supported the border simply stays still. */
+@property --captain-turn-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 
 .page {
-  max-width: 560px;
+  --team-color: var(--accent);
+  --clock-color: var(--accent);
+  position: relative;
+  max-width: 1080px;
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 16px 16px 40px;
+  padding: 0 16px calc(32px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-/* ─── Top line ───────────────────────────────────────────────────────────────── */
+/* The team's colour as light from above, and a fine grid behind everything. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% -8%, color-mix(in srgb, var(--team-color) 22%, transparent) 0%, transparent 72%),
+    var(--bg);
+}
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 70%);
+}
+
+/* ─── Top bar ────────────────────────────────────────────────────────────────── */
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin: 0 -16px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 .tournament {
   min-width: 0;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 20px;
+  line-height: 1.1;
   letter-spacing: 1.5px;
   color: var(--accent);
   white-space: nowrap;
@@ -32,16 +78,67 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 9%, transparent);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--warning);
 }
 .conn[data-state='live'] { color: var(--success); }
-.connDot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.conn[data-state='live'] .connDot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
+.connDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: connBlink 1s ease-in-out infinite;
+}
+.conn[data-state='live'] .connDot {
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 70%, transparent);
+  animation: connPing 2s ease-out infinite;
+}
+@keyframes connBlink { 50% { opacity: 0.3; } }
+@keyframes connPing { to { box-shadow: 0 0 0 7px transparent; } }
+
+/* ─── Layout: one column on a phone, two from 900 px ─────────────────────────── */
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* On a phone the two groups dissolve, so the team can sit above the status. */
+.colMain,
+.colSide { display: contents; }
+.teamCard { order: 1; }
+.statusCard { order: 2; }
+.wonCard,
+.banner { order: 3; }
+.colMain > .card { order: 4; }
+.colSide > .card { order: 5; }
+
+@media (min-width: 900px) {
+  .page { padding-inline: 24px; }
+  .top { margin: 0 -24px; padding-inline: 24px; }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    align-items: start;
+    gap: 20px;
+    padding-top: 6px;
+  }
+  .colMain,
+  .colSide {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .colSide { position: sticky; top: 72px; }
+}
 
 /* ─── Team ───────────────────────────────────────────────────────────────────── */
 .teamCard {
@@ -49,52 +146,154 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--team-color) 20%, var(--surface)) 0%, var(--surface) 62%);
+  border: 1px solid color-mix(in srgb, var(--team-color) 30%, var(--border));
   border-left: 4px solid var(--team-color);
   border-radius: var(--radius-lg);
+  animation: enter 0.5s var(--ease-out) both;
 }
-.teamText { min-width: 0; }
+.teamText { flex: 1; min-width: 0; }
 .teamName {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 26px;
   letter-spacing: 1px;
-  line-height: 1.1;
-  color: var(--team-color);
+  line-height: 1.05;
+  color: color-mix(in srgb, var(--team-color) 85%, #fff);
   overflow-wrap: anywhere;
 }
 .teamCaptain { margin-top: 2px; font-size: 12px; color: var(--text-secondary); }
+.count {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+}
+.count i { font-style: normal; font-size: 0.6em; color: var(--muted); }
 
 /* ─── Status ─────────────────────────────────────────────────────────────────── */
 .statusCard {
-  padding: 18px 16px;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 20px;
   text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse 80% 90% at 50% 0%, color-mix(in srgb, var(--clock-color) 14%, transparent) 0%, transparent 70%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--clock-color) 28%, var(--border));
   border-radius: var(--radius-lg);
+  animation: enter 0.5s var(--ease-out) 0.06s both;
+}
+.statusMeta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .headline {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 30px;
+  font-weight: 400;
   letter-spacing: 1.5px;
-  line-height: 1.1;
+  line-height: 1.05;
   overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--clock-color) 70%, #fff);
+  animation: headlineIn 0.45s var(--ease-out) both;
 }
-.detail { margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
+.detail { margin-top: 6px; font-size: 14px; color: var(--text-secondary); }
 
-.statusMine {
-  border-color: var(--success);
-  background: color-mix(in srgb, var(--success) 10%, var(--surface));
-  animation: turnPulse 1.6s ease-in-out infinite;
+/* Whole-draft progress, along the card's bottom edge */
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--surface3);
 }
-.statusMine .headline { font-size: 40px; color: var(--success); }
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--clock-color);
+  transition: width 0.6s var(--ease-out);
+}
 
-@keyframes turnPulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 35%, transparent); }
-  50%      { box-shadow: 0 0 0 8px transparent; }
+/* Your turn: larger, green, and a light travelling round the border. */
+.statusCard[data-mine] {
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse 80% 100% at 50% 0%, color-mix(in srgb, var(--success) 20%, transparent) 0%, transparent 72%),
+    var(--surface);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--success) 16%, transparent);
 }
+.statusCard[data-mine]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--captain-turn-angle),
+    var(--success) 0deg, color-mix(in srgb, var(--success) 25%, transparent) 90deg,
+    var(--success) 180deg, color-mix(in srgb, var(--success) 25%, transparent) 270deg, var(--success) 360deg);
+  /* Keep only the 2px padding ring: the fill minus its content box. */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: turnLight 3.2s linear infinite;
+}
+.statusCard[data-mine] .headline { font-size: 46px; color: var(--success); }
+@keyframes turnLight { to { --captain-turn-angle: 360deg; } }
 
 /* ─── Pick result ────────────────────────────────────────────────────────────── */
+.wonCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--success) 14%, var(--surface)) 0%, var(--surface) 70%);
+  border: 1px solid color-mix(in srgb, var(--success) 40%, var(--border));
+  border-radius: var(--radius-lg);
+  animation: wonIn 0.6s var(--ease-spring) both;
+}
+.wonArt {
+  --sheen-delay: 0.5s;
+  width: 104px;
+  flex-shrink: 0;
+}
+.wonText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wonLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--success);
+}
+.wonName {
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: 1px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.wonSub { font-size: 13px; color: var(--text-secondary); }
+@keyframes wonIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .banner {
   display: flex;
   align-items: center;
@@ -104,6 +303,7 @@
   border: 1px solid;
   font-size: 14px;
   font-weight: 600;
+  animation: enter 0.4s var(--ease-out) both;
 }
 .banner[data-tone='ok']   { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); }
 .banner[data-tone='warn'] { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); }
@@ -128,6 +328,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  animation: enter 0.5s var(--ease-out) 0.12s both;
 }
 .cardHead {
   display: flex;
@@ -151,12 +352,11 @@
   font-size: 12px;
   font-weight: 700;
 }
-.count { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-secondary); }
-.pills { margin-bottom: 10px; }
+.pills { flex-shrink: 0; }
 
 .search {
   width: 100%;
-  padding: 10px 12px;
+  padding: 11px 12px;
   margin-bottom: 8px;
   background: var(--surface2);
   border: 1px solid var(--border);
@@ -164,8 +364,13 @@
   color: var(--text);
   font-family: var(--font-body);
   font-size: 16px; /* 16px keeps iOS from zooming the page on focus */
+  transition: var(--transition-field);
 }
-.search:focus { outline: none; border-color: var(--accent); }
+.search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .search::placeholder { color: var(--muted); }
 
 .hint { margin-bottom: 8px; font-size: 12px; color: var(--warning); }
@@ -174,20 +379,25 @@
 .playerRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 12px;
+  padding: 9px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  animation: rowIn 0.4s var(--ease-out) calc(var(--i, 0) * 28ms) both;
 }
 .playerRow:last-child { border-bottom: none; }
 .playerText { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .playerName { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .playerDesc { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 
 .pickBtn {
   flex-shrink: 0;
-  min-width: 76px;
+  min-width: 80px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 18px;
   border: none;
   border-radius: var(--radius-md);
   background: var(--success);
@@ -195,43 +405,72 @@
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background-color var(--transition-fast);
+  transition: var(--transition-control);
 }
-.pickBtn:hover:not(:disabled) { background: var(--success-hover); }
+.pickBtn:hover:not(:disabled) {
+  background: var(--success-hover);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--success) 35%, transparent);
+}
+.pickBtn:active:not(:disabled) { transform: scale(0.95); }
 .pickBtn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .squadRow {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 0;
+  min-height: 38px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 .squadRow:last-child { border-bottom: none; }
 .squadRow .playerName { flex: 1; min-width: 0; }
 .squadNum { width: 22px; flex-shrink: 0; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
 .squadCat { flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+/* An open slot: the number and a dashed rule where the name will be. */
+.squadOpen .squadNum { opacity: 0.55; }
+.squadLine { flex: 1; border-top: 1px dashed color-mix(in srgb, var(--border-light) 70%, transparent); }
 
 .empty { padding: 14px 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes headlineIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 
 /* ─── Whole-screen notices (connecting, bad link) ────────────────────────────── */
 .notice {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   padding: 24px;
   text-align: center;
+  background: radial-gradient(ellipse 90% 45% at 50% -8%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 72%);
 }
-.noticeIcon { display: flex; color: var(--accent); }
-.noticeTitle { font-family: var(--font-display); font-size: 28px; letter-spacing: 1.5px; }
-.noticeBody { max-width: 320px; font-size: 14px; color: var(--text-secondary); }
-.spin { animation: spin 1.4s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .statusMine, .spin { animation: none; }
+.noticeIcon { display: flex; color: var(--warning); }
+.noticeTitle {
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.noticeBody { max-width: 330px; font-size: 14px; color: var(--text-secondary); }
+.noticeBrand {
+  margin-top: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
 }

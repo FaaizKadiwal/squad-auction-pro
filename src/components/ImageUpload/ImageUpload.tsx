@@ -8,14 +8,16 @@ interface ImageUploadProps {
   onChange: (base64: string | null) => void;
   label?: string;
   size?: number;       // px width/height of the zone
+  height?: number;     // px height when the zone is not square (portrait artwork)
   circle?: boolean;
   maxDim?: number;     // resize target dimension
   smartCrop?: boolean; // square-crop portrait images (good for photos/avatars)
+  flatten?: boolean;   // always store an opaque JPEG (full artwork)
   placeholder?: ReactNode;
 }
 
 export function ImageUpload({
-  value, onChange, label, size = 80, circle = false, maxDim = 300, smartCrop = false, placeholder = null,
+  value, onChange, label, size = 80, height, circle = false, maxDim = 300, smartCrop = false, flatten = false, placeholder = null,
 }: ImageUploadProps) {
   const inputRef  = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -33,7 +35,7 @@ export function ImageUpload({
     }
     setError(null);
     try {
-      const b64 = await resizeImage(file, maxDim, 0.85, smartCrop);
+      const b64 = await resizeImage(file, maxDim, flatten ? 0.8 : 0.85, smartCrop, flatten);
       onChange(b64);
     } catch {
       setError('Failed to process image.');
@@ -50,7 +52,7 @@ export function ImageUpload({
 
       <div
         className={`${styles.zone} ${circle ? styles.circle : ''} ${dragging ? styles.zoneDragging : ''}`}
-        style={{ width: size, height: size }}
+        style={{ width: size, height: height ?? size }}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}

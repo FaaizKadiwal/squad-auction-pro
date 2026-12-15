@@ -11,6 +11,7 @@ import {
 } from '@/utils/csvImport';
 import { useTournament } from '@/context/TournamentContext';
 import { ImageUpload } from '@/components/ImageUpload/ImageUpload';
+import { PlayerCard } from '@/components/PlayerCard/PlayerCard';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
@@ -75,6 +76,33 @@ function TeamCard({ team, index, onChange, hideCaptain = false }: TeamCardProps)
                 {team.color}
               </span>
             </div>
+          </div>
+        </div>
+
+        {/* Player card artwork — optional; the preview beside it is the real card */}
+        <div className={styles.cardArtRow}>
+          <ImageUpload
+            value={team.cardBase64 ?? null}
+            onChange={(v) => onChange(team.id, 'cardBase64', v)}
+            label="Player card"
+            size={60}
+            height={84}
+            maxDim={720}
+            flatten
+            placeholder={<Icon name="layers" size={22} />}
+          />
+          <p className={styles.cardArtHint}>
+            Portrait artwork (5:7) shown behind this team's players on the live screen. Optional.
+          </p>
+          <div className={styles.cardArtPreview} aria-hidden="true">
+            <PlayerCard
+              name="Player Name"
+              photo={null}
+              teamName={teamLabel(team)}
+              teamColor={team.color}
+              teamLogo={team.logoBase64}
+              art={team.cardBase64}
+            />
           </div>
         </div>
 

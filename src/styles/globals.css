@@ -50,7 +50,8 @@
   --space-8: 32px;
 
   /* Radii */
-  --radius-sm: 6px;
+  --radius-sm: 6px;      /* compact controls, chips */
+  --radius-control: 8px; /* buttons and fields */
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 20px;
@@ -65,6 +66,22 @@
   --transition-fast: 0.15s ease;
   --transition-base: 0.2s ease;
   --transition-slow: 0.4s ease;
+
+  /* Motion curves — one set for every animated screen (projector, captain) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* The one transition for buttons, tabs and other controls. It names its
+     properties (never `all`), so a control that changes size does it at once. */
+  --transition-control:
+    background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
+    box-shadow 0.16s ease, opacity 0.16s ease, filter 0.16s ease,
+    transform 0.12s var(--ease-out);
+  --transition-field: border-color 0.16s ease, box-shadow 0.16s ease;
+
+  /* Focus ring drawn around a text field */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 /* ─── Reset ──────────────────────────────────────────────────────────────────── */
@@ -91,6 +108,13 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: #fff;
 }
 
 #root {
@@ -106,6 +130,48 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+/* ─── Shared interaction layer ───────────────────────────────────────────────
+   Defaults for every control, written with :where() so they carry no
+   specificity: any module rule still wins. A press is a small scale-down, a
+   focused field gets the accent border and a soft ring. */
+:where(button, [role='button'], summary) {
+  cursor: pointer;
+  transition: var(--transition-control);
+  touch-action: manipulation;
+}
+:where(button:disabled, button[aria-disabled='true']) {
+  cursor: not-allowed;
+}
+:where(button):where(:not(:disabled)):active {
+  transform: scale(0.97);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range']), select, textarea) {
+  transition: var(--transition-field);
+}
+:where(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range']), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* A tab (or a draft phase) arriving. Only a `from` frame: once it has played
+   nothing is left on the element, so fixed dialogs and the sticky rules editor
+   inside it are positioned as before. */
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#main-content > * {
+  animation: tab-in 0.32s var(--ease-out) backwards;
 }
 
 a {
@@ -177,7 +243,6 @@ input[type='number'] {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 /* ─── Reduced motion (accessibility) ───────────────────────────────────────── */

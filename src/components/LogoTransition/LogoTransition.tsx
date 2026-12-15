@@ -1,28 +1,25 @@
 import type { TournamentConfig } from '@/types';
 import { Icon } from '@/components/Icon/Icon';
+import { Loader } from '@/components/Loader/Loader';
 import styles from './LogoTransition.module.css';
 
 interface LogoTransitionProps {
   config: TournamentConfig;
 }
 
+/** The short pause between two projector scenes: the tournament mark inside
+ *  the app's own loader. */
 export function LogoTransition({ config }: LogoTransitionProps) {
   return (
     <div className={styles.container}>
-      <div className={styles.ring} aria-hidden="true" />
-      <div className={styles.ringOuter} aria-hidden="true" />
-      <div className={styles.logoWrap}>
+      <div className={styles.halo} aria-hidden="true" />
+      <Loader size="clamp(200px, 42vh, 420px)">
         {config.logoBase64 ? (
-          <img src={config.logoBase64} alt={config.tournamentName} className={styles.logo} />
+          <img src={config.logoBase64} alt={config.tournamentName} />
         ) : (
-          <div className={styles.logoFallback}><Icon name="trophy" size={70} strokeWidth={1.5} /></div>
+          <Icon name="trophy" strokeWidth={1.4} />
         )}
-      </div>
-      <div className={styles.dots}>
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-      </div>
+      </Loader>
     </div>
   );
 }

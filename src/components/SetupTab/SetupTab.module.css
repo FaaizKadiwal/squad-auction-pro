@@ -24,10 +24,10 @@
 /* ─── Sub nav ────────────────────────────────────────────────────────────────── */
 .subNav { display: flex; gap: 8px; margin-bottom: 20px; }
 .subNavBtn {
-  padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border);
+  padding: 8px 18px; border-radius: var(--radius-control); border: 1px solid var(--border);
   background: var(--surface2); color: var(--text);
   font-family: var(--font-body); font-size: 14px; font-weight: 600;
-  cursor: pointer; transition: all 0.2s;
+  cursor: pointer; transition: var(--transition-control);
   display: inline-flex; align-items: center; gap: 6px;
 }
 .subNavBtn:hover { border-color: var(--accent); color: var(--accent); }
@@ -44,18 +44,18 @@
 .importHint { flex: 1; min-width: 160px; font-size: 12px; color: var(--muted); }
 .templateLink {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 12px; border-radius: 8px;
+  padding: 7px 12px; border-radius: var(--radius-control);
   border: 1px solid var(--border); background: transparent; color: var(--muted);
   font-family: var(--font-body); font-size: 13px; font-weight: 600;
-  cursor: pointer; transition: all 0.2s;
+  cursor: pointer; transition: var(--transition-control);
 }
 .templateLink:hover { color: var(--text); border-color: var(--accent); }
 .importBtn {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 7px 14px; border-radius: 8px;
+  padding: 7px 14px; border-radius: var(--radius-control);
   border: 1px solid var(--accent); background: var(--surface2); color: var(--accent);
   font-family: var(--font-body); font-size: 13px; font-weight: 700;
-  cursor: pointer; transition: all 0.2s;
+  cursor: pointer; transition: var(--transition-control);
 }
 .importBtn:hover { background: var(--accent); color: #000; }
 
@@ -92,7 +92,7 @@
   display: flex; align-items: center; gap: 12px;
   background: var(--surface2); border: 1px solid var(--border);
   border-radius: 14px; padding: 12px 14px;
-  transition: border-color 0.2s;
+  transition: var(--transition-control);
 }
 .captainPoolCard:hover { border-color: rgba(0,212,255,0.35); }
 .captainPoolFields { flex: 1; min-width: 0; }
@@ -110,7 +110,7 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   overflow: hidden;
-  transition: border-color 0.2s;
+  transition: var(--transition-control);
 }
 .teamCard:hover { border-color: rgba(0,212,255,0.35); }
 
@@ -159,7 +159,7 @@
   color: var(--text);
   font-family: var(--font-body);
   font-size: 13px;
-  transition: border-color 0.2s;
+  transition: var(--transition-field);
   width: 100%;
 }
 .formInput:focus, .formSelect:focus { outline: none; border-color: var(--accent); }
@@ -175,7 +175,7 @@
   color: var(--text);
   font-family: var(--font-body);
   font-size: 13px;
-  transition: border-color 0.2s;
+  transition: var(--transition-field);
   width: 100%;
   resize: vertical;
   min-height: 58px;
@@ -187,8 +187,28 @@
 .colorRow { display: flex; align-items: center; gap: 8px; }
 .colorInput {
   width: 36px; height: 32px;
-  border: none; border-radius: 6px;
+  border: none; border-radius: var(--radius-sm);
   cursor: pointer; background: transparent; padding: 2px;
+}
+
+/* Player card artwork: upload, what it is for, and the card it produces */
+.cardArtRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.cardArtHint {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.cardArtPreview {
+  width: 64px;
+  flex-shrink: 0;
 }
 
 .captainImgRow {
@@ -248,13 +268,13 @@
   background: var(--accent);
   color: #000;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 8px;
-  transition: background 0.15s;
+  transition: var(--transition-control);
 }
 .addBtn:hover { background: var(--accent-hover); }
 
@@ -291,9 +311,9 @@
   background: rgba(0, 212, 255, 0.1);
   color: var(--accent);
   border: 1px solid rgba(0, 212, 255, 0.3);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 11px; font-weight: 600; cursor: pointer;
-  transition: all 0.15s;
+  transition: var(--transition-control);
 }
 .editBtn:hover { background: rgba(0, 212, 255, 0.2); border-color: var(--accent); }
 .editBtnActive { background: rgba(0, 212, 255, 0.25); border-color: var(--accent); cursor: default; }
@@ -301,9 +321,9 @@
 .removeBtn {
   padding: 4px 10px;
   background: var(--danger); color: #fff;
-  border: none; border-radius: 6px;
+  border: none; border-radius: var(--radius-sm);
   font-size: 11px; font-weight: 600; cursor: pointer;
-  transition: background 0.15s;
+  transition: var(--transition-control);
 }
 .removeBtn:hover:not(:disabled) { background: var(--danger-hover); }
 .removeBtn:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -314,11 +334,11 @@
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-family: var(--font-body);
   font-size: 13px; font-weight: 600; cursor: pointer;
   margin-top: 6px;
-  transition: all 0.15s;
+  transition: var(--transition-control);
 }
 .cancelBtn:hover { border-color: var(--text-secondary); color: var(--text); }
 

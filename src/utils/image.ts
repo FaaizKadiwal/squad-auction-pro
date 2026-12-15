@@ -9,6 +9,9 @@
  *   top-biased vertical crop for portrait images so the subject stays in frame.
  * - Opaque images + smartCrop=false: aspect ratio preserved; output as JPEG.
  * - Never upscales — only downscales to fit within maxDim × maxDim.
+ * - flatten=true: always a JPEG, drawn over the app's dark background. For full
+ *   artwork (a team's player card), where a PNG would cost several times the
+ *   storage and nothing ever shows through it.
  *
  * Uses the canvas API. Should only be called in a browser context.
  */
@@ -17,6 +20,7 @@ export function resizeImage(
   maxDim = 200,
   quality = 0.85,
   smartCrop = false,
+  flatten = false,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -28,10 +32,10 @@ export function resizeImage(
       img.onload = () => {
         // ── Step 1: Detect transparency via pixel scan ────────────────────────
         // Only PNG / WebP / GIF can carry an alpha channel.
-        const canHaveAlpha =
+        const canHaveAlpha = !flatten && (
           file.type === 'image/png' ||
           file.type === 'image/webp' ||
-          file.type === 'image/gif';
+          file.type === 'image/gif');
 
         let isTransparent = false;
 
@@ -83,6 +87,10 @@ export function resizeImage(
         const ctx = canvas.getContext('2d');
         if (!ctx) { reject(new Error('Canvas 2D context unavailable')); return; }
 
+        if (flatten) {
+          ctx.fillStyle = '#0a0a0f';
+          ctx.fillRect(0, 0, w, h);
+        }
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
         // ── Step 4: Encode — PNG for transparency, JPEG for opaque ───────────

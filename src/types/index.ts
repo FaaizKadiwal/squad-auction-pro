@@ -39,6 +39,9 @@ export interface Team {
   color: string;
   logoBase64: string | null;    // resized team logo
   captainBase64: string | null; // captain portrait
+  /** Portrait artwork behind this team's player cards (`<PlayerCard>`). Optional:
+   *  teams saved before the field existed have none and get the generated card. */
+  cardBase64?: string | null;
 }
 
 export interface Player {

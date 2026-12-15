@@ -3,7 +3,7 @@
   padding: 12px;
   border: 1px solid var(--border);
   background: var(--surface2);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: var(--transition-control);
 }
 
 .panelLeading {
@@ -21,13 +21,13 @@
 }
 
 .logo {
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
 }
 
 .logoFallback {
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -39,7 +39,7 @@
 /* min-width: 0 lets the team name truncate in a narrow panel instead of widening it. */
 .nameBlock { min-width: 0; }
 .leadTag {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -85,7 +85,7 @@
   cursor: pointer;
   font-family: var(--font-body);
   background: transparent;
-  transition: filter 0.15s;
+  transition: var(--transition-control);
   text-align: center;
 }
 

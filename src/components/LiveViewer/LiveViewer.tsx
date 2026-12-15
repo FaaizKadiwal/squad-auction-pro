@@ -1,16 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLiveViewer } from '@/hooks/useLiveViewer';
-import type { ViewerPhase } from '@/types/live';
+import type { Team } from '@/types';
+import type { ViewerPhase, SoldPayload } from '@/types/live';
 import { TournamentProvider } from '@/context/TournamentContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LiveIdleScreen } from '@/components/LiveIdleScreen/LiveIdleScreen';
 import { LiveBiddingScreen } from '@/components/LiveBiddingScreen/LiveBiddingScreen';
-import { LiveSoldOverlay } from '@/components/LiveSoldOverlay/LiveSoldOverlay';
+import { LivePlayerReveal, type RevealTeam } from '@/components/LivePlayerReveal/LivePlayerReveal';
 import { LiveUnsoldOverlay } from '@/components/LiveUnsoldOverlay/LiveUnsoldOverlay';
 import { LiveSquadView } from '@/components/LiveSquadView/LiveSquadView';
 import { LiveDraftScreen } from '@/components/LiveDraftScreen/LiveDraftScreen';
 import { LogoTransition } from '@/components/LogoTransition/LogoTransition';
+import { Loader } from '@/components/Loader/Loader';
 import { Icon } from '@/components/Icon/Icon';
+import { getMode } from '@/constants/auction';
 import styles from './LiveViewer.module.css';
 
 // ─── Display phase includes LOGO_TRANSITION on top of data phases ───────────
@@ -27,19 +30,23 @@ const UNSOLD_DISPLAY = 5000;
 
 function WaitingScreen() {
   return (
-    <div className={styles.waiting}>
-      <div className={styles.waitingIcon} aria-hidden="true"><Icon name="trophy" size={72} strokeWidth={1.5} /></div>
-      <h1 className={styles.waitingTitle}>Waiting to Start</h1>
+    <div className={styles.waiting} role="status">
+      <Loader size="clamp(96px, 16vh, 180px)">
+        <Icon name="trophy" strokeWidth={1.5} />
+      </Loader>
+      <h1 className={styles.waitingTitle}>Waiting to start</h1>
       <p className={styles.waitingSubtitle}>
-        The event has not started yet. This screen will update automatically.
+        This screen follows the organiser's and will update by itself.
       </p>
-      <div className={styles.waitingDots}>
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-        <span className={styles.dot} />
-      </div>
     </div>
   );
+}
+
+/** The buying team as the reveal wants it: the live team (for its card artwork),
+ *  or what the sale itself recorded if that team has since been removed. */
+function soldTeam(sold: SoldPayload, teams: Team[]): RevealTeam {
+  return teams.find((t) => t.id === sold.teamId)
+    ?? { id: sold.teamId, name: sold.teamName, color: sold.teamColor, logoBase64: sold.teamLogoBase64 };
 }
 
 // ─── Live Viewer App (entry point for ?mode=live) ───────────────────────────
@@ -105,9 +112,15 @@ export function LiveViewerApp() {
   // Cleanup on unmount
   useEffect(() => () => clearTimers(), []);
 
+  // The unsold message carries the player as they stood on the stage; the
+  // base they return to the pool with is in the synced player list.
+  const unsoldId = state.unsoldInfo?.player.id;
+  const unsoldBase = state.players.find((p) => p.id === unsoldId)?.basePrice;
+
   if (!state.connected || !state.config) {
     return (
       <div className={styles.liveRoot}>
+        <div className={styles.backdrop} aria-hidden="true" />
         <WaitingScreen />
       </div>
     );
@@ -117,10 +130,7 @@ export function LiveViewerApp() {
     <TournamentProvider config={state.config}>
       <ErrorBoundary fallbackLabel="Live Viewer">
         <div className={styles.liveRoot}>
-          {/* Spotlight overlays */}
-          <div className={styles.spotlightLeft} aria-hidden="true" />
-          <div className={styles.spotlightRight} aria-hidden="true" />
-          <div className={styles.lightDots} aria-hidden="true" />
+          <div className={styles.backdrop} aria-hidden="true" />
 
           {/* Header bar */}
           <header className={styles.header}>
@@ -132,7 +142,10 @@ export function LiveViewerApp() {
                   className={styles.headerLogo}
                 />
               )}
-              <span className={styles.tournamentName}>{state.config.tournamentName}</span>
+              <div className={styles.headerText}>
+                <span className={styles.tournamentName}>{state.config.tournamentName}</span>
+                <span className={styles.headerSub}>{getMode(state.config) === 'draft' ? 'Player draft' : 'Player auction'}</span>
+              </div>
             </div>
             <div className={styles.liveBadge}>
               <span className={styles.liveDot} />
@@ -171,7 +184,13 @@ export function LiveViewerApp() {
 
             {displayPhase === 'SOLD' && state.lastSold && (
               <div className={styles.phaseEnter} key="sold">
-                <LiveSoldOverlay lastSold={state.lastSold} config={state.config} />
+                <LivePlayerReveal
+                  kind="sold"
+                  player={state.lastSold.player}
+                  team={soldTeam(state.lastSold, state.teams)}
+                  price={state.lastSold.finalPrice}
+                  config={state.config}
+                />
               </div>
             )}
 
@@ -182,6 +201,7 @@ export function LiveViewerApp() {
                   demoted={state.unsoldInfo.demoted}
                   newCategory={state.unsoldInfo.newCategory}
                   halvedInPlace={state.unsoldInfo.halvedInPlace}
+                  newBasePrice={unsoldBase}
                   config={state.config}
                 />
               </div>

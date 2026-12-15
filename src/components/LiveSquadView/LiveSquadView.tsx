@@ -13,15 +13,28 @@ interface LiveSquadViewProps {
   config: TournamentConfig;
 }
 
+// Avatars take their size from `--av`, so they scale with the projector.
+const FLUID_AVATAR: React.CSSProperties = {
+  width: 'var(--av)', height: 'var(--av)', fontSize: 'calc(var(--av) * 0.36)',
+};
+
+/**
+ * Every squad on one screen. The grid is sized to the screen, not to its
+ * content: the teams are split over as few rows as read well at a distance, and
+ * each card shows every squad slot — filled or still open — so the cards stay
+ * the same shape from the first pick to the last.
+ */
 export function LiveSquadView({ teams, soldPlayers, config }: LiveSquadViewProps) {
   const squadSize = getSquadSize(config);
+  const rows = teams.length <= 4 ? 1 : teams.length <= 10 ? 2 : 3;
+  const cols = Math.max(1, Math.ceil(teams.length / rows));
 
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>SQUAD OVERVIEW</h2>
-      <div className={styles.grid}>
-        {teams.map((team) => (
-          <TeamCard key={team.id} team={team} soldPlayers={soldPlayers} config={config} squadSize={squadSize} />
+    <div className={styles.container} style={{ '--cols': cols, '--rows': rows } as React.CSSProperties}>
+      <h2 className={styles.title}>Squads</h2>
+      <div className={styles.grid} data-single={rows === 1 || undefined}>
+        {teams.map((team, i) => (
+          <TeamCard key={team.id} team={team} index={i} soldPlayers={soldPlayers} config={config} squadSize={squadSize} />
         ))}
       </div>
     </div>
@@ -32,71 +45,73 @@ export function LiveSquadView({ teams, soldPlayers, config }: LiveSquadViewProps
 
 interface TeamCardProps {
   team: Team;
+  index: number;
   soldPlayers: SoldPlayer[];
   config: TournamentConfig;
   squadSize: number;
 }
 
-const TeamCard = memo(function TeamCard({ team, soldPlayers, config, squadSize }: TeamCardProps) {
+const TeamCard = memo(function TeamCard({ team, index, soldPlayers, config, squadSize }: TeamCardProps) {
   const isDraft = getMode(config) === 'draft';
   const squad = useMemo(() => getSquad(team.id, soldPlayers), [team.id, soldPlayers]);
   const spent = useMemo(() => getSpent(team.id, soldPlayers), [team.id, soldPlayers]);
   const remaining = config.budget - spent;
-  const slotsLeft = squadSize - squad.length;
-  const isFull = slotsLeft <= 0;
+  const isFull = squad.length >= squadSize;
+  const slots = Math.max(squadSize, squad.length);
 
   return (
-    <div className={styles.card} style={{ borderTopColor: team.color }}>
-      {/* Header */}
-      <div className={styles.cardHeader}>
-        <Avatar src={team.logoBase64} name={team.name} size={40} color={team.color} square />
+    <article
+      className={styles.card}
+      style={{ '--team': team.color, '--slots': slots, '--i': index } as React.CSSProperties}
+      aria-label={teamLabel(team)}
+    >
+      <header className={styles.cardHeader}>
+        <Avatar src={team.logoBase64} name={team.name} color={team.color} square style={FLUID_AVATAR} />
         <div className={styles.headerInfo}>
-          <span className={styles.teamName} style={{ color: team.color }}>{teamLabel(team)}</span>
-          {team.captain && (
-            <span className={styles.captain}>
-              <Avatar src={team.captainBase64} name={team.captain} size={16} color={team.color} />
-              {team.captain}
-            </span>
-          )}
+          <span className={styles.teamName}>{teamLabel(team)}</span>
+          {team.captain && <span className={styles.captain}>Captain · {team.captain}</span>}
         </div>
         <span className={`${styles.sizeBadge} ${isFull ? styles.sizeFull : ''}`}>
           {squad.length}/{squadSize}
         </span>
-      </div>
+      </header>
 
-      {/* Player list */}
-      <div className={styles.playerList}>
-        {squad.length === 0 ? (
-          <p className={styles.emptyNote}>No players acquired</p>
-        ) : (
-          squad.map((p) => (
-            <div key={p.id} className={styles.playerRow}>
+      <ol className={styles.playerList}>
+        {Array.from({ length: slots }, (_, i) => {
+          const p = squad[i];
+          return p ? (
+            <li key={p.id} className={styles.playerRow}>
+              <span className={styles.slotNum}>{i + 1}</span>
               <span className={styles.catDot} style={{ background: getCategoryStyle(config, p.category).color }} />
               <span className={styles.pName}>{p.name}</span>
               {!isDraft && <span className={styles.pPrice}>{formatPts(p.finalPrice)}</span>}
-            </div>
-          ))
-        )}
-      </div>
+            </li>
+          ) : (
+            <li key={`open-${i}`} className={`${styles.playerRow} ${styles.openRow}`} aria-label="Open slot">
+              <span className={styles.slotNum}>{i + 1}</span>
+              <span className={styles.openLine} />
+            </li>
+          );
+        })}
+      </ol>
 
-      {/* Footer */}
-      <div className={styles.cardFooter}>
+      <footer className={styles.cardFooter}>
         {!isDraft && (
           <div className={styles.footerStat}>
             <span className={styles.footerLabel}>Spent</span>
-            <span className={styles.footerValue} style={{ color: 'var(--danger)' }}>{formatPts(spent)}</span>
+            <span className={styles.footerValue}>{formatPts(spent)}</span>
           </div>
         )}
         {!isDraft && (
           <div className={styles.footerStat}>
-            <span className={styles.footerLabel}>Remaining</span>
-            <span className={styles.footerValue} style={{ color: 'var(--success)' }}>{formatPts(remaining)}</span>
+            <span className={styles.footerLabel}>Left</span>
+            <span className={`${styles.footerValue} ${styles.footerLeft}`}>{formatPts(remaining)}</span>
           </div>
         )}
         <div className={styles.catPills}>
           <CategoryPills teamId={team.id} soldPlayers={soldPlayers} config={config} />
         </div>
-      </div>
-    </div>
+      </footer>
+    </article>
   );
 });

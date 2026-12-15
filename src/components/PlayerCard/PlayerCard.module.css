@@ -1,0 +1,253 @@
+/* A 5:7 card. `.card` is a size container, so every measure inside `.face` is in
+   cqi (1cqi = 1% of the card's width) and the card scales as one piece. */
+
+.card {
+  --team: var(--accent);
+  --cat: var(--accent);
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5cqi;
+  background: var(--surface);
+  box-shadow:
+    0 5cqi 14cqi rgba(0, 0, 0, 0.55),
+    0 0 14cqi color-mix(in srgb, var(--team) 30%, transparent);
+}
+
+/* ─── Artwork ────────────────────────────────────────────────────────────────── */
+
+/* Generated card, drawn from the team colour. Always there, so a team without
+   artwork (or one whose image fails to load) still gets a finished card. */
+.art {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 60% at 88% 0%, color-mix(in srgb, var(--team) 85%, #fff) 0%, transparent 62%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 2.5cqi, transparent 2.5cqi 9cqi),
+    linear-gradient(165deg,
+      color-mix(in srgb, var(--team) 68%, #05050a) 0%,
+      color-mix(in srgb, var(--team) 26%, #05050a) 55%,
+      #0a0a0f 100%);
+}
+
+.artImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ─── Photo ──────────────────────────────────────────────────────────────────── */
+
+.photo {
+  position: absolute;
+  top: 25cqi;
+  left: 11cqi;
+  right: 11cqi;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* A rectangular photo sits in a frame, so the artwork shows around it. */
+.photo[data-kind='framed'] {
+  overflow: hidden;
+  border-radius: 4cqi;
+  box-shadow:
+    0 0 0 0.6cqi rgba(255, 255, 255, 0.2),
+    0 4cqi 10cqi rgba(0, 0, 0, 0.5);
+}
+.photo[data-kind='framed'] img {
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* A cut-out stands on the artwork itself and runs down behind the name. */
+.photo[data-kind='cutout'] {
+  top: 17cqi;
+  left: 3cqi;
+  right: 3cqi;
+  aspect-ratio: 94 / 92;
+}
+.photo[data-kind='cutout'] img {
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 2cqi 5cqi rgba(0, 0, 0, 0.6));
+}
+
+.photo[data-kind='empty'] {
+  border-radius: 4cqi;
+  background: rgba(8, 8, 14, 0.42);
+  box-shadow: inset 0 0 0 0.5cqi rgba(255, 255, 255, 0.14);
+}
+
+.initials {
+  font-family: var(--font-display);
+  font-size: 34cqi;
+  line-height: 1;
+  letter-spacing: 1cqi;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ─── Legibility ─────────────────────────────────────────────────────────────── */
+
+.scrim {
+  position: absolute;
+  inset: auto 0 0;
+  height: 64cqi;
+  background: linear-gradient(to top, rgba(6, 6, 12, 0.97) 0%, rgba(6, 6, 12, 0.9) 42%, transparent 100%);
+}
+
+/* ─── Top row: team logo + category ──────────────────────────────────────────── */
+
+.top {
+  position: absolute;
+  top: 6cqi;
+  left: 7cqi;
+  right: 7cqi;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqi;
+}
+
+.logo {
+  width: 16cqi;
+  height: 16cqi;
+  object-fit: contain;
+  filter: drop-shadow(0 1cqi 2.5cqi rgba(0, 0, 0, 0.55));
+}
+
+.logoFallback {
+  width: 14cqi;
+  height: 14cqi;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3cqi;
+  background: rgba(8, 8, 14, 0.6);
+  box-shadow: inset 0 0 0 0.4cqi rgba(255, 255, 255, 0.22);
+  font-family: var(--font-display);
+  font-size: 6.5cqi;
+  letter-spacing: 0.4cqi;
+  color: #fff;
+}
+
+.cat {
+  padding: 1.1cqi 3.8cqi;
+  border-radius: 99cqi;
+  background: rgba(8, 8, 14, 0.78);
+  box-shadow: inset 0 0 0 0.4cqi color-mix(in srgb, var(--cat) 60%, transparent);
+  font-size: 4.2cqi;
+  font-weight: 700;
+  letter-spacing: 0.7cqi;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cat);
+}
+
+/* ─── Name plate ─────────────────────────────────────────────────────────────── */
+
+.plate {
+  position: absolute;
+  left: 7cqi;
+  right: 7cqi;
+  bottom: 7.5cqi;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqi;
+}
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: 3.9cqi;
+  font-weight: 700;
+  letter-spacing: 0.5cqi;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 14cqi;
+  line-height: 0.95;
+  letter-spacing: 0.4cqi;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
+.name[data-long] { font-size: 11cqi; }
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqi;
+  font-family: var(--font-display);
+  font-size: 5.6cqi;
+  letter-spacing: 0.6cqi;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--team) 72%, #fff);
+}
+.team::before {
+  content: '';
+  flex-shrink: 0;
+  width: 5cqi;
+  height: 0.9cqi;
+  border-radius: 1cqi;
+  background: var(--team);
+}
+
+/* ─── Edge + light ───────────────────────────────────────────────────────────── */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 0.5cqi rgba(255, 255, 255, 0.18),
+    inset 0 -1.8cqi 0 0 var(--team);
+}
+
+.sheen {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.3) 50%, transparent 58%);
+  transform: translateX(-100%);
+}
+.card[data-sheen] .sheen {
+  animation: sheen 1.15s var(--ease-in-out) var(--sheen-delay, 0s) both;
+}
+
+@keyframes sheen {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}

@@ -1,70 +1,90 @@
-/* ─── Idle Screen: Tournament Logo + Stats ────────────────────────────────── */
+/* ─── Idle screen: tournament mark, name and running totals ────────────────
+   Every size follows the screen height, so the group reads the same on a
+   laptop and on a hall projector. The pieces arrive one after another. */
 
 .container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: clamp(14px, 2.8vh, 32px);
   text-align: center;
-  padding: 40px 20px;
+  padding: clamp(16px, 4vh, 48px) 24px;
+}
+
+.container > * {
+  animation: rise 0.7s var(--ease-out) backwards;
+}
+.container > :nth-child(2) { animation-delay: 0.12s; }
+.container > :nth-child(3) { animation-delay: 0.24s; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
 }
 
 /* ─── Logo ────────────────────────────────────────────────────────────────── */
 
 .logoWrapper {
   position: relative;
-  animation: logoPulse 3s ease-in-out infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+/* The one moving thing on this screen: a slow breath of light behind the mark */
 .logoGlow {
   position: absolute;
-  inset: -30px;
+  inset: -22%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 212, 255, 0.15) 0%, transparent 70%);
-  animation: glowBreath 3s ease-in-out infinite;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 68%);
+  animation: breathe 5s var(--ease-in-out) infinite;
+  pointer-events: none;
 }
 
 .logo {
-  height: 280px;
+  position: relative;
+  height: clamp(140px, 34vh, 380px);
   width: auto;
-  max-width: min(640px, 80vw);
-  border-radius: 0;
+  max-width: min(720px, 80vw);
   display: block;
-  filter: drop-shadow(0 0 30px rgba(0, 212, 255, 0.25));
+  object-fit: contain;
+  filter: drop-shadow(0 12px 40px rgba(0, 0, 0, 0.55));
 }
 
 .logoFallback {
-  width: 180px;
-  height: 180px;
+  position: relative;
+  width: clamp(110px, 24vh, 240px);
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--accent);
-  background: rgba(0, 212, 255, 0.08);
-  border: 2px solid rgba(0, 212, 255, 0.2);
-  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: var(--radius-xl);
+}
+.logoFallback svg {
+  width: 48%;
+  height: 48%;
 }
 
-@keyframes logoPulse {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.04); }
-}
-
-@keyframes glowBreath {
-  0%, 100% { opacity: 0.6; transform: scale(1); }
-  50%      { opacity: 1; transform: scale(1.08); }
+@keyframes breathe {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
 }
 
 /* ─── Title ───────────────────────────────────────────────────────────────── */
 
 .title {
   font-family: var(--font-display);
-  font-size: clamp(56px, 3.4vw, 120px);
-  letter-spacing: 4px;
+  font-weight: 400;
+  font-size: clamp(40px, 9vh, 120px);
+  line-height: 1;
+  letter-spacing: 0.04em;
   color: var(--text);
   margin: 0;
-  text-shadow: 0 0 40px rgba(0, 212, 255, 0.15);
+  max-width: 92vw;
+  overflow-wrap: anywhere;
 }
 
 /* ─── Stats row ───────────────────────────────────────────────────────────── */
@@ -72,13 +92,12 @@
 .statsRow {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin-top: 8px;
-  padding: 16px 32px;
-  background: rgba(12, 12, 30, 0.6);
+  gap: clamp(18px, 2.6vw, 44px);
+  padding: clamp(12px, 2vh, 22px) clamp(24px, 3vw, 48px);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(0, 180, 255, 0.1);
+  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
 }
 
@@ -86,25 +105,27 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .statValue {
   font-family: var(--font-mono);
-  font-size: 28px;
+  font-size: clamp(24px, 4.4vh, 52px);
   font-weight: 700;
+  line-height: 1;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .statLabel {
-  font-size: 13px;
+  font-size: clamp(11px, 1.7vh, 18px);
   color: var(--text-secondary);
-  letter-spacing: 1px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .statDivider {
   width: 1px;
-  height: 36px;
-  background: rgba(0, 180, 255, 0.15);
+  align-self: stretch;
+  background: var(--border-light);
 }

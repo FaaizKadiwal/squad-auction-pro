@@ -15,7 +15,7 @@ const config: TournamentConfig = {
     { name: 'Silver', color: '#fff', bgColor: '#000', min: 0, max: 0, draftCount: 1 },
   ],
 };
-const teams: Team[] = [1, 2].map((id) => ({ id, name: `Team ${id}`, captain: `Cap ${id}`, color: '#123456', logoBase64: 'data:l', captainBase64: 'data:c' }));
+const teams: Team[] = [1, 2].map((id) => ({ id, name: `Team ${id}`, captain: `Cap ${id}`, color: '#123456', logoBase64: 'data:l', captainBase64: 'data:c', cardBase64: 'data:k' }));
 const player = (id: number, category: string): Player => ({ id, name: `P${id}`, description: '', category, basePrice: 0, status: 'pending', photoBase64: 'data:p' });
 const pool: Player[] = [player(1, 'Gold'), player(2, 'Gold'), player(3, 'Gold'), player(4, 'Silver'), player(5, 'Silver'), player(6, 'Silver')];
 const drafting: DraftState = { phase: 'drafting', baseOrder: [1, 2], seed: 'aa', captainSeed: 'bb' };

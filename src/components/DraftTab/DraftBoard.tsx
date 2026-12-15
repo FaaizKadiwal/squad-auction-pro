@@ -116,11 +116,11 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
         <div className={styles.clockTeam} style={{ borderColor: onClockTeam?.color ?? 'var(--border)' }}>
           <span className={styles.clockLabel}>On the clock</span>
           {onClockTeam && (
-            <div className={styles.clockTeamRow}>
+            <div className={styles.clockTeamRow} key={onClockTeam.id}>
               <Avatar src={onClockTeam.logoBase64} name={onClockTeam.name} size={40} color={onClockTeam.color} square />
               <div>
                 <div className={styles.clockTeamName} style={{ color: onClockTeam.color }}>{teamLabel(onClockTeam)}</div>
-                {onClockTeam.captain && <div className={styles.clockCaptain}>© {onClockTeam.captain}</div>}
+                {onClockTeam.captain && <div className={styles.clockCaptain}>Captain · {onClockTeam.captain}</div>}
               </div>
             </div>
           )}
