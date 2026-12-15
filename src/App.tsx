@@ -3,14 +3,20 @@ import type { TabId, Team, Player, SoldPlayer, TournamentConfig, DemotionResult,
 import type { DraftState } from '@/types/draft';
 import type { AuctionStage } from '@/types/live';
 import type { RulesDoc } from '@/types/rules';
+import type { RemoteSession } from '@/types/remote';
 import { DEFAULT_TEAM_COLORS, STORAGE_KEYS, getMode } from '@/constants/auction';
-import { validateSaleEdit, getStagePlayer, toBiddingPayload } from '@/utils/auction';
+import {
+  validateSaleEdit, validateConfigEdit, getCategoryRenames, getStagePlayer, toBiddingPayload,
+} from '@/utils/auction';
+import { initialDraftState } from '@/utils/draft';
+import { createRemoteSession, withTeamKeys } from '@/utils/remote';
 import { DEFAULT_RULES_DOC, normaliseRulesDoc } from '@/utils/rules';
 import { buildBackup, parseBackup, type BackupData } from '@/utils/backup';
 import { downloadFile, fileBase } from '@/utils/export';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useToast } from '@/hooks/useToast';
 import { useBroadcast } from '@/hooks/useBroadcast';
+import { useCaptainHost } from '@/hooks/useCaptainHost';
 import { TournamentProvider } from '@/context/TournamentContext';
 import { ConfigScreen } from '@/components/ConfigScreen/ConfigScreen';
 import { Header } from '@/components/Header/Header';
@@ -21,6 +27,7 @@ import styles from '@/App.module.css';
 import { SetupTab } from '@/components/SetupTab/SetupTab';
 import { AuctionTab } from '@/components/AuctionTab/AuctionTab';
 import { DraftTab } from '@/components/DraftTab/DraftTab';
+import { CaptainDevices } from '@/components/CaptainDevices/CaptainDevices';
 import { SquadsTab } from '@/components/SquadsTab/SquadsTab';
 import { RulesTab } from '@/components/RulesTab/RulesTab';
 
@@ -48,6 +55,8 @@ export default function App() {
   const [players,     setPlayers]     = useLocalStorage<Player[]>(STORAGE_KEYS.PLAYERS, []);
   const [soldPlayers, setSoldPlayers] = useLocalStorage<SoldPlayer[]>(STORAGE_KEYS.SOLD_PLAYERS, []);
   const [draftState,  setDraftState]  = useLocalStorage<DraftState | null>(STORAGE_KEYS.DRAFT, null);
+  // Captain devices (draft): null = off. Belongs to this browser, so it is not in backups.
+  const [remoteSession, setRemoteSession] = useLocalStorage<RemoteSession | null>(STORAGE_KEYS.REMOTE, null);
   // In-progress bidding lives here (not in AuctionTab) and is persisted, so a
   // tab switch or a reload mid-bid cannot drop the current bid.
   const [auctionStage, setAuctionStage] = useLocalStorage<AuctionStage | null>(STORAGE_KEYS.BIDDING, null);
@@ -145,13 +154,10 @@ export default function App() {
       setRulesDoc(DEFAULT_RULES_DOC);
       setActiveTab('setup');
       // Seed the draft state for draft tournaments (starts at the captain draw).
-      setDraftState(
-        newConfig.mode === 'draft'
-          ? { phase: 'captains', baseOrder: newTeams.map((t) => t.id), seed: '', captainSeed: '' }
-          : null
-      );
+      setDraftState(newConfig.mode === 'draft' ? initialDraftState(newTeams) : null);
+      setRemoteSession(null);
     },
-    [setConfig, setTeams, setPlayers, setSoldPlayers, dropAuctionStage, setRulesDoc, setActiveTab, setDraftState]
+    [setConfig, setTeams, setPlayers, setSoldPlayers, dropAuctionStage, setRulesDoc, setActiveTab, setDraftState, setRemoteSession]
   );
 
   const confirmReset = useCallback(() => {
@@ -161,10 +167,11 @@ export default function App() {
     setPlayers([]);
     setSoldPlayers([]);
     setDraftState(null);
+    setRemoteSession(null);
     dropAuctionStage();
     setRulesDoc(DEFAULT_RULES_DOC);
     setActiveTab('setup');
-  }, [setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage, setRulesDoc, setActiveTab]);
+  }, [setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, setRemoteSession, dropAuctionStage, setRulesDoc, setActiveTab]);
 
   // ── Backup / Restore (spec §2.19) ────────────────────────────────────────────
 
@@ -189,39 +196,35 @@ export default function App() {
     setPlayers(d.players);
     setSoldPlayers(d.soldPlayers);
     setDraftState(d.draftState);
+    setRemoteSession(null); // captain links belong to the tournament being replaced
     dropAuctionStage(); // a bid on stage belongs to the tournament being replaced
     setRulesDoc(normaliseRulesDoc(d.rules)); // older backups carry no rules → defaults
     setActiveTab('setup');
     setPendingBackup(null);
     showToast('Backup restored.', 'ok');
-  }, [pendingBackup, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage, setRulesDoc, setActiveTab, showToast]);
+  }, [pendingBackup, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, setRemoteSession, dropAuctionStage, setRulesDoc, setActiveTab, showToast]);
 
   const handleConfigSave = useCallback(
     (newConfig: TournamentConfig) => {
       if (!config) return;
 
-      // Propagate category name renames to players (match by slot index).
-      // A rename is only counted when the old name has genuinely disappeared
-      // from the new list — otherwise a pure reorder (which keeps every name,
-      // just in a different order) would be misread as a rename and corrupt
-      // player categories.
-      const oldCats = config.categories;
-      const newCats = newConfig.categories;
-      const newCatNames = new Set(newCats.map((c) => c.name));
-      let updatedPlayers = players;
-      let updatedSoldPlayers = soldPlayers;
+      // The wizard already blocks these; re-checked here because this is where
+      // the change is committed (same pattern as handleEditSale).
+      const editErrors = validateConfigEdit(config, newConfig, teams, soldPlayers);
+      if (editErrors.length > 0) { showToast(editErrors[0].message, 'warn'); return; }
 
-      oldCats.forEach((oldCat, i) => {
-        const newCat = newCats[i];
-        if (newCat && oldCat.name !== newCat.name && !newCatNames.has(oldCat.name)) {
-          updatedPlayers = updatedPlayers.map((p) =>
-            p.category === oldCat.name ? { ...p, category: newCat.name } : p
-          );
-          updatedSoldPlayers = updatedSoldPlayers.map((sp) =>
-            sp.category === oldCat.name ? { ...sp, category: newCat.name } : sp
-          );
-        }
-      });
+      // Propagate category renames to players. getCategoryRenames tells a rename
+      // from a pure reorder, which must leave player categories alone.
+      const renames = getCategoryRenames(config.categories, newConfig.categories);
+      const applyRenames = <T extends { category: string }>(list: T[]): T[] =>
+        renames.size === 0
+          ? list
+          : list.map((p) => {
+              const renamed = renames.get(p.category);
+              return renamed === undefined ? p : { ...p, category: renamed };
+            });
+      let updatedPlayers = applyRenames(players);
+      let updatedSoldPlayers = applyRenames(soldPlayers);
 
       // Adjust teams array if totalTeams changed
       let updatedTeams = teams;
@@ -255,11 +258,12 @@ export default function App() {
       // ever happens before any picks — no draft progress is lost.
       if (newConfig.mode === 'draft') {
         if (!draftState || draftState.baseOrder.length !== updatedTeams.length) {
-          setDraftState({ phase: 'captains', baseOrder: updatedTeams.map((t) => t.id), seed: '', captainSeed: '' });
+          setDraftState(initialDraftState(updatedTeams));
         }
       } else if (draftState) {
         setDraftState(null);
       }
+      if (newConfig.mode !== 'draft') setRemoteSession(null); // captain devices are draft-only
 
       // Switching the format away from auction leaves no Auction tab to finish
       // (or cancel) a bid on, so drop it here.
@@ -267,7 +271,7 @@ export default function App() {
 
       setShowConfigEditor(false);
     },
-    [config, players, soldPlayers, teams, draftState, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage]
+    [config, players, soldPlayers, teams, draftState, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, setRemoteSession, dropAuctionStage, showToast]
   );
 
   // ── Data Handlers ──────────────────────────────────────────────────────────
@@ -298,6 +302,23 @@ export default function App() {
     },
     [teams, setSoldPlayers, setPlayers]
   );
+
+  // ── Captain devices (draft) ────────────────────────────────────────────────
+  // This screen is the referee: a captain's device asks, useCaptainHost checks
+  // the request and applies it through handleSell — the admin's own pick path.
+  const captainHost = useCaptainHost({
+    session: mode === 'draft' ? remoteSession : null,
+    config, teams, players, soldPlayers, draftState,
+    onPick: handleSell,
+    onToast: showToast,
+  });
+
+  // Every team has a key for as long as the session is on (team count can change in Edit Config).
+  useEffect(() => {
+    if (!remoteSession) return;
+    const next = withTeamKeys(remoteSession, teams);
+    if (next !== remoteSession) setRemoteSession(next);
+  }, [remoteSession, teams, setRemoteSession]);
 
   const handleUnsold = useCallback(
     (playerId: number): DemotionResult => {
@@ -462,6 +483,14 @@ export default function App() {
 
           {activeTab === 'draft' && mode === 'draft' && draftState && (
             <ErrorBoundary fallbackLabel="Draft Tab">
+              <CaptainDevices
+                session={remoteSession}
+                teams={teams}
+                connectedTeamIds={captainHost.connectedTeamIds}
+                onEnable={() => setRemoteSession(createRemoteSession(teams))}
+                onDisable={() => setRemoteSession(null)}
+                onToast={showToast}
+              />
               <DraftTab
                 teams={teams}
                 players={players}
@@ -502,6 +531,7 @@ export default function App() {
           onCancel={() => setShowConfigEditor(false)}
           hasSoldPlayers={soldPlayers.length > 0}
           existingPlayers={players}
+          validateEdit={(edited) => validateConfigEdit(config, edited, teams, soldPlayers)}
         />
       )}
 

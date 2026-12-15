@@ -37,6 +37,12 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
     broadcast?.broadcastDraftClock();
   }, [broadcast, soldPlayers.length]);
 
+  // A pick can also arrive from a captain's device. A choice left waiting in
+  // the confirm dialog belonged to the pick that was on the clock — drop it.
+  useEffect(() => {
+    setPending(null);
+  }, [soldPlayers.length]);
+
   const onClockTeam = teams.find((t) => t.id === pickCtx.onClockTeamId) ?? null;
   const catStyle = getCategoryStyle(config, pickCtx.category);
 
@@ -83,6 +89,11 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
 
   const confirmPick = () => {
     if (!pending || !onClockTeam) return;
+    if (!players.some((p) => p.id === pending.id && p.status === 'pending')) {
+      onToast(`${pending.name} is no longer available.`, 'warn');
+      setPending(null);
+      return;
+    }
     onPick(pending, onClockTeam.id, 0);
     onToast(`${pending.name} → ${teamLabel(onClockTeam)} (Round ${pickCtx.round})`, 'ok');
     setPending(null);

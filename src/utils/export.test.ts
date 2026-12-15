@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { Player, SoldPlayer, Team, TournamentConfig } from '@/types';
 import { parseCsvRows } from '@/utils/csvImport';
-import { buildAuctionCsv, buildAuctionJson, csvEscape, fileBase, type AuctionExportInput } from '@/utils/export';
+import {
+  buildAuctionCsv, buildAuctionJson, csvEscape, fileBase, withUtf8Bom, type AuctionExportInput,
+} from '@/utils/export';
 
 const config: TournamentConfig = {
   tournamentName: 'Summer Cup', mode: 'auction', totalTeams: 2, playersPerTeam: 4,
@@ -51,12 +53,43 @@ describe('csvEscape / fileBase', () => {
     expect(csvEscape('a,b')).toBe('"a,b"');
     expect(csvEscape('say "hi"')).toBe('"say ""hi"""');
     expect(csvEscape('line1\nline2')).toBe('"line1\nline2"');
+    expect(csvEscape('line1\rline2')).toBe('"line1\rline2"');
   });
 
-  it('builds a filename-safe stem, falling back when the name is empty', () => {
+  it('writes text a spreadsheet would run as a formula as plain text', () => {
+    expect(csvEscape('=SUM(A1:A9)')).toBe("'=SUM(A1:A9)");
+    expect(csvEscape('@handle')).toBe("'@handle");
+    expect(csvEscape('+1 extra')).toBe("'+1 extra");
+    expect(csvEscape('-Sam-')).toBe("'-Sam-");
+    expect(csvEscape('=1,2')).toBe('"\'=1,2"'); // guarded, then quoted for its comma
+    expect(csvEscape('A=B')).toBe('A=B');       // only the first character matters
+  });
+
+  it('leaves plain numbers alone, signed or not', () => {
+    expect(csvEscape('420')).toBe('420');
+    expect(csvEscape('-5')).toBe('-5');
+    expect(csvEscape('+12.5')).toBe('+12.5');
+  });
+
+  it('builds a filename-safe stem, falling back when the name is empty or blank', () => {
     expect(fileBase('Summer Cup 2026', 'auction')).toBe('Summer_Cup_2026');
     expect(fileBase('U-19 / Finals!', 'auction')).toBe('U-19_Finals_');
+    expect(fileBase('  Summer Cup ', 'auction')).toBe('Summer_Cup');
     expect(fileBase('', 'auction')).toBe('auction');
+    expect(fileBase('   ', 'auction')).toBe('auction');
+  });
+});
+
+describe('withUtf8Bom', () => {
+  const BOM = String.fromCharCode(0xfeff);
+
+  it('puts one byte-order mark in front, never two', () => {
+    expect(withUtf8Bom('a,b')).toBe(`${BOM}a,b`);
+    expect(withUtf8Bom(withUtf8Bom('a,b'))).toBe(`${BOM}a,b`);
+  });
+
+  it('still reads back through the CSV parser', () => {
+    expect(parseCsvRows(withUtf8Bom(buildAuctionCsv(input)))[0][0]).toBe('Lot');
   });
 });
 
@@ -84,6 +117,12 @@ describe('buildAuctionCsv', () => {
     expect(csv).toContain('"Smith, Bo"');
     expect(csv).toContain('"Eve ""The Wall"""');
     expect(csv.split('\r\n')).toHaveLength(6);
+  });
+
+  it('cannot be used to plant a formula through a player or team name', () => {
+    const trap = player(9, '=HYPERLINK("http://example.com","Click")', 'Gold', 200);
+    const rows = parseCsvRows(buildAuctionCsv({ ...input, players: [trap], soldPlayers: [] }));
+    expect(rows[1][1]).toBe('\'=HYPERLINK("http://example.com","Click")');
   });
 
   it('writes prices as plain numbers, never locale-formatted', () => {

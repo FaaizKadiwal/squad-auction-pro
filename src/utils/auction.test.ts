@@ -5,6 +5,7 @@ import {
   getSquad, getSpent, getCatCount, getTotalSpent, countByCategory,
   getBidCap, getCapStatus, validateBid, getCategoryNeeds, validateSaleEdit,
   validatePlayerForm, validateConfig, getStagePlayer, toBiddingPayload,
+  normaliseConfig, getCategoryRenames, validateConfigEdit,
 } from '@/utils/auction';
 
 // 3 teams, squad of 3 (4 per team incl. captain), 1000 pts, 100 held per open slot.
@@ -271,6 +272,103 @@ describe('validateConfig', () => {
 
   it('only runs the reserve-vs-budget check once the fields are individually valid', () => {
     expect(validateConfig(1, 8, 600, 100).map((e) => e.field)).toEqual(['totalTeams']);
+  });
+});
+
+describe('normaliseConfig', () => {
+  it('trims the tournament and category names and leaves everything else alone', () => {
+    const base = cfg({ tournamentName: '  Summer Cup ' });
+    const messy = { ...base, categories: base.categories.map((c, i) => (i === 0 ? { ...c, name: ' Gold  ' } : c)) };
+    expect(normaliseConfig(messy)).toEqual(cfg({ tournamentName: 'Summer Cup' }));
+    expect(normaliseConfig(cfg({ tournamentName: '   ' })).tournamentName).toBe('');
+  });
+
+  it('does not change the config it was given', () => {
+    const messy = cfg({ tournamentName: ' T ' });
+    normaliseConfig(messy);
+    expect(messy.tournamentName).toBe(' T ');
+  });
+});
+
+describe('getCategoryRenames', () => {
+  const cats = cfg().categories;
+  const named = (...names: string[]) => names.map((name, i) => ({ ...cats[i % cats.length], name }));
+
+  it('maps a renamed slot from its old name to its new one', () => {
+    expect([...getCategoryRenames(cats, named('Platinum', 'Silver', 'Bronze'))]).toEqual([['Gold', 'Platinum']]);
+  });
+
+  it('treats a pure reorder as no rename at all', () => {
+    expect(getCategoryRenames(cats, named('Bronze', 'Gold', 'Silver')).size).toBe(0);
+  });
+
+  it('picks up a name that only lost its stray spaces', () => {
+    expect([...getCategoryRenames(named('Gold ', 'Silver', 'Bronze'), cats)]).toEqual([['Gold ', 'Gold']]);
+  });
+
+  it('ignores slots that were added or removed', () => {
+    expect(getCategoryRenames(cats, named('Gold', 'Silver', 'Bronze', 'Iron')).size).toBe(0);
+    expect(getCategoryRenames(cats, named('Gold', 'Silver')).size).toBe(0);
+  });
+});
+
+describe('validateConfigEdit', () => {
+  const teams = [team(1), team(2), team(3)];
+  // Team 1 has spent 520 on 1 Gold + 2 Bronze; team 2 has spent 250 on 1 Silver.
+  const sales = [
+    sold(1, 1, 'Gold', 300), sold(2, 1, 'Bronze', 120), sold(3, 2, 'Silver', 250), sold(4, 1, 'Bronze', 100),
+  ];
+  const withCat = (name: string, change: Partial<TournamentConfig['categories'][number]>) =>
+    cfg({ categories: cfg().categories.map((c) => (c.name === name ? { ...c, ...change } : c)) });
+
+  it('accepts an edit that changes nothing, and any edit before the first sale', () => {
+    expect(validateConfigEdit(cfg(), cfg(), teams, sales)).toEqual([]);
+    expect(validateConfigEdit(cfg(), cfg({ budget: 100 }), teams, [])).toEqual([]);
+  });
+
+  it('refuses a budget below what a team has already spent, naming the team', () => {
+    expect(validateConfigEdit(cfg(), cfg({ budget: 520 }), teams, sales)).toEqual([]);
+    expect(validateConfigEdit(cfg(), cfg({ budget: 519 }), teams, sales)).toEqual([
+      { field: 'budget', message: 'Budget cannot go below 520 pts — Team 1 has already spent that much.' },
+    ]);
+  });
+
+  it('refuses a category maximum below what a team already holds', () => {
+    expect(validateConfigEdit(cfg(), withCat('Bronze', { max: 2 }), teams, sales)).toEqual([]);
+    expect(validateConfigEdit(cfg(), withCat('Bronze', { max: 1 }), teams, sales)).toEqual([
+      { field: 'cat_max_2', message: 'Max cannot go below 2 — Team 1 already has 2 Bronze players.' },
+    ]);
+  });
+
+  it('treats a maximum of 0 as unlimited', () => {
+    expect(validateConfigEdit(cfg(), withCat('Gold', { max: 0 }), teams, sales)).toEqual([]);
+  });
+
+  it('counts sales under the new name when a category is renamed in the same edit', () => {
+    const errors = validateConfigEdit(cfg(), withCat('Bronze', { name: 'Iron', max: 1 }), teams, sales);
+    expect(errors).toEqual([
+      { field: 'cat_max_2', message: 'Max cannot go below 2 — Team 1 already has 2 Iron players.' },
+    ]);
+  });
+
+  it('follows a reordered category to its new slot', () => {
+    const [gold, silver, bronze] = withCat('Bronze', { max: 1 }).categories;
+    const errors = validateConfigEdit(cfg(), cfg({ categories: [bronze, gold, silver] }), teams, sales);
+    expect(errors.map((e) => e.field)).toEqual(['cat_max_0']);
+  });
+
+  it('reports the budget and the category together', () => {
+    const edited = { ...withCat('Bronze', { max: 1 }), budget: 400 };
+    expect(validateConfigEdit(cfg(), edited, teams, sales).map((e) => e.field)).toEqual(['budget', 'cat_max_2']);
+  });
+
+  it('labels an unnamed team the way the rest of the app does', () => {
+    const unnamed = [{ ...team(1), name: '  ' }, team(2), team(3)];
+    expect(validateConfigEdit(cfg(), cfg({ budget: 500 }), unnamed, sales)[0].message).toContain('Team 1 has already spent');
+  });
+
+  it('has nothing to check in draft mode', () => {
+    expect(validateConfigEdit(cfg(), cfg({ mode: 'draft', budget: 100 }), teams, sales)).toEqual([]);
   });
 });
 

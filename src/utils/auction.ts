@@ -1,8 +1,10 @@
 import type {
-  Category, Player, Team, SoldPlayer, BidCapResult, BidValidationResult, CategoryNeed, ValidationError, TournamentConfig,
+  Category, CategoryDefinition, Player, Team, SoldPlayer, BidCapResult, BidValidationResult, CategoryNeed,
+  ValidationError, TournamentConfig,
 } from '@/types';
 import type { AuctionStage, BiddingPayload } from '@/types/live';
-import { getSquadSize } from '@/constants/auction';
+import { getMode, getSquadSize } from '@/constants/auction';
+import { formatPts, teamNameById } from '@/utils/format';
 
 // ─── Squad Queries (pure, no config needed) ───────────────────────────────────
 
@@ -238,5 +240,95 @@ export function validateConfig(
     errors.push({ field: 'minBidReserve', message: 'Min bid reserve must be 0 or more.' });
   if (errors.length === 0 && minBidReserve * (playersPerTeam - 1) > budget)
     errors.push({ field: 'minBidReserve', message: 'Total reserve exceeds budget — lower the reserve or raise the budget.' });
+  return errors;
+}
+
+// ─── Config Editing ───────────────────────────────────────────────────────────
+
+/** A config as the wizard saves it: the free-text names without stray spaces around them. */
+export function normaliseConfig(config: TournamentConfig): TournamentConfig {
+  return {
+    ...config,
+    tournamentName: config.tournamentName.trim(),
+    categories: config.categories.map((c) => ({ ...c, name: c.name.trim() })),
+  };
+}
+
+/**
+ * Category renames made by an Edit Config save: old name → new name, matched by
+ * slot index. A rename only counts when the old name has genuinely disappeared
+ * from the new list — otherwise a pure reorder (every name kept, in a different
+ * order) would be misread as a rename and corrupt player categories.
+ */
+export function getCategoryRenames(
+  oldCats: CategoryDefinition[],
+  newCats: CategoryDefinition[],
+): Map<Category, Category> {
+  const newNames = new Set(newCats.map((c) => c.name));
+  const renames = new Map<Category, Category>();
+  oldCats.forEach((oldCat, i) => {
+    const newCat = newCats[i];
+    if (newCat && oldCat.name !== newCat.name && !newNames.has(oldCat.name)) {
+      renames.set(oldCat.name, newCat.name);
+    }
+  });
+  return renames;
+}
+
+/** The team with the highest tally, or null when nothing has been tallied. */
+function topTally(tally: Map<number, number>): { teamId: number; value: number } | null {
+  let top: { teamId: number; value: number } | null = null;
+  for (const [teamId, value] of tally) {
+    if (!top || value > top.value) top = { teamId, value };
+  }
+  return top;
+}
+
+/**
+ * Check an edited config against the sales already made, so Edit Config cannot
+ * leave the auction in a state bidding itself would never allow:
+ *   - `budget`        — may not drop below what any one team has already spent
+ *   - `cat_max_{i}`   — a category maximum may not drop below what any one team
+ *                       already holds in that category (0 still means unlimited)
+ * Sales are read under the new names (see getCategoryRenames), so renaming a
+ * category and lowering its maximum in the same edit is measured correctly.
+ * Draft mode has neither a budget nor category maximums, so it has nothing to check.
+ */
+export function validateConfigEdit(
+  oldConfig: TournamentConfig,
+  newConfig: TournamentConfig,
+  teams: Team[],
+  soldPlayers: SoldPlayer[],
+): ValidationError[] {
+  if (getMode(newConfig) === 'draft' || soldPlayers.length === 0) return [];
+  const errors: ValidationError[] = [];
+
+  const spent = new Map<number, number>();
+  for (const s of soldPlayers) spent.set(s.teamId, (spent.get(s.teamId) ?? 0) + s.finalPrice);
+  const topSpender = topTally(spent);
+  if (topSpender && newConfig.budget < topSpender.value) {
+    errors.push({
+      field: 'budget',
+      message: `Budget cannot go below ${formatPts(topSpender.value)} pts — ${teamNameById(teams, topSpender.teamId)} has already spent that much.`,
+    });
+  }
+
+  const renames = getCategoryRenames(oldConfig.categories, newConfig.categories);
+  newConfig.categories.forEach((cat, i) => {
+    if (cat.max <= 0) return;
+    const held = new Map<number, number>();
+    for (const s of soldPlayers) {
+      if ((renames.get(s.category) ?? s.category) === cat.name) held.set(s.teamId, (held.get(s.teamId) ?? 0) + 1);
+    }
+    const topHolder = topTally(held);
+    // Over a maximum of at least 1 means holding at least 2, so "players" is always plural.
+    if (topHolder && topHolder.value > cat.max) {
+      errors.push({
+        field: `cat_max_${i}`,
+        message: `Max cannot go below ${topHolder.value} — ${teamNameById(teams, topHolder.teamId)} already has ${topHolder.value} ${cat.name} players.`,
+      });
+    }
+  });
+
   return errors;
 }

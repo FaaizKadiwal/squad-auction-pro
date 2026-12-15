@@ -1,6 +1,7 @@
 .layout {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  /* minmax(0, …): a bare 1fr track cannot shrink below its widest content. */
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: 24px;
   align-items: start;
 }
@@ -99,7 +100,7 @@
 /* Teams grid */
 .bidTeamsGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px; margin-bottom: 16px;
 }
 
@@ -163,6 +164,8 @@
 .poolCard {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 16px; padding: 18px; margin-top: 16px;
+  /* A window narrower than the table scrolls it here instead of widening the page. */
+  overflow-x: auto;
 }
 .poolHeader { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
 .poolTitle { font-family: var(--font-display); font-size: 17px; letter-spacing: 1px; color: var(--accent); }
@@ -318,23 +321,23 @@
 
 /* ─── Responsive ─────────────────────────────────────────────────────────────── */
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr 320px; }
-  .bidTeamsGrid { grid-template-columns: repeat(2, 1fr); }
+  .layout { grid-template-columns: minmax(0, 1fr) 320px; }
+  .bidTeamsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .playerName { font-size: 38px; }
 }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .sidebar { order: -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .sidebarTitle, .capBanner, .unsoldSection { grid-column: 1 / -1; }
 }
 
 @media (max-width: 600px) {
-  .bidTeamsGrid { grid-template-columns: repeat(2, 1fr); }
+  .bidTeamsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stage { padding: 20px 12px; min-height: 440px; }
   .playerName { font-size: 30px; }
   .bidAmount  { font-size: 40px; }
-  .sidebar { grid-template-columns: 1fr; }
+  .sidebar { grid-template-columns: minmax(0, 1fr); }
   .btnSold, .btnUnsold, .btnUndo, .btnRestart, .btnCancel { font-size: 12px; padding: 9px 14px; }
   .btnUndoSale { font-size: 12px; padding: 8px 16px; }
 }

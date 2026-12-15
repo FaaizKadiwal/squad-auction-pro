@@ -3,7 +3,7 @@ import type { TournamentConfig, Team } from '@/types';
 import {
   getRoundSchedule, generatePickOrder, getPickContext, getSlotFairness,
   getFairnessSpread, canUseBalancedGrid, shuffleTeams, assignCaptainsToTeams,
-  getDraftTotalPicks, validateDraftConfig,
+  getDraftTotalPicks, validateDraftConfig, initialDraftState,
 } from '@/utils/draft';
 import { BALANCED_GRID } from '@/constants/draft';
 
@@ -170,6 +170,15 @@ describe('assignCaptainsToTeams (seeded captain draw)', () => {
     const p = hits / N;
     expect(p).toBeGreaterThan(0.12);
     expect(p).toBeLessThan(0.21);
+  });
+});
+
+describe('initialDraftState', () => {
+  it('starts at the captain draw, teams in setup order, nothing drawn yet', () => {
+    const teams: Team[] = [4, 2, 9].map((id) => ({
+      id, name: '', captain: '', color: '#123456', logoBase64: null, captainBase64: null,
+    }));
+    expect(initialDraftState(teams)).toEqual({ phase: 'captains', baseOrder: [4, 2, 9], seed: '', captainSeed: '' });
   });
 });
 

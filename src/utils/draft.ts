@@ -1,5 +1,5 @@
 import type { TournamentConfig, Category, Player, Team, SoldPlayer, ValidationError } from '@/types';
-import type { PickContext, SlotFairness } from '@/types/draft';
+import type { DraftState, PickContext, SlotFairness } from '@/types/draft';
 import { getSquadSize } from '@/constants/auction';
 import { BALANCED_GRID, BALANCED_GRID_TEAMS, BALANCED_GRID_GROUPS } from '@/constants/draft';
 
@@ -209,6 +209,13 @@ export function getFairnessSpread(fairness: SlotFairness[]): number {
   if (fairness.length === 0) return 0;
   const totals = fairness.map((f) => f.overall);
   return Math.max(...totals) - Math.min(...totals);
+}
+
+// ─── Draft State ──────────────────────────────────────────────────────────────
+
+/** Where every draft starts: the captain draw, teams in setup order, nothing drawn yet. */
+export function initialDraftState(teams: Team[]): DraftState {
+  return { phase: 'captains', baseOrder: teams.map((t) => t.id), seed: '', captainSeed: '' };
 }
 
 // ─── Seeded Shuffle (reproducible / auditable) ────────────────────────────────

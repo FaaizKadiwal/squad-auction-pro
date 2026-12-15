@@ -13,9 +13,16 @@ export interface DraftExportInput {
   generatedAt: string; // ISO timestamp — passed in (Date is a side effect the caller owns)
 }
 
-/** Quote a CSV field when it contains a comma, quote, or newline (RFC-4180). */
+/**
+ * One CSV field. Quoted when it contains a comma, quote or line break (RFC-4180).
+ * Text a spreadsheet would run as a formula — a name starting with `=`, `+`, `-`,
+ * `@`, a tab or a carriage return — gets a leading apostrophe so it stays text.
+ * Plain numbers are left alone, so prices can still be summed.
+ */
 export function csvEscape(v: string): string {
-  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const isFormulaLike = /^[=+\-@\t\r]/.test(v) && !/^[+-]?\d+(\.\d+)?$/.test(v);
+  const safe = isFormulaLike ? `'${v}` : v;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /** Draft history as CSV — one row per pick, in pick order. */
@@ -176,12 +183,19 @@ export function buildAuctionJson({ config, teams, players, soldPlayers, generate
 
 /** A filename-safe stem from the tournament name (`Summer Cup 2026` → `Summer_Cup_2026`), or `fallback` when it has none. */
 export function fileBase(tournamentName: string, fallback: string): string {
-  return (tournamentName || fallback).replace(/[^\w-]+/g, '_') || fallback;
+  return (tournamentName.trim() || fallback).replace(/[^\w-]+/g, '_') || fallback;
 }
 
-/** Trigger a client-side file download. */
+const UTF8_BOM = String.fromCharCode(0xfeff);
+
+/** Text with a UTF-8 byte-order mark in front. Excel reads a CSV without one in the local code page, garbling accented and non-Latin names. */
+export function withUtf8Bom(text: string): string {
+  return text.startsWith(UTF8_BOM) ? text : UTF8_BOM + text;
+}
+
+/** Trigger a client-side file download. CSV files are written with a UTF-8 byte-order mark (see withUtf8Bom). */
 export function downloadFile(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
+  const blob = new Blob([mime.startsWith('text/csv') ? withUtf8Bom(content) : content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

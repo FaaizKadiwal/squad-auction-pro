@@ -230,8 +230,9 @@
      toggle, Done) would be unreachable until the preview had scrolled past.
      The textarea gives up the height; a very short window scrolls the panel. */
   position: sticky;
-  top: 88px;
-  max-height: calc(100vh - 104px);
+  /* --header-h is published by the Header, whose two-row layout is taller. */
+  top: calc(var(--header-h, 68px) + 20px);
+  max-height: calc(100vh - var(--header-h, 68px) - 36px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;

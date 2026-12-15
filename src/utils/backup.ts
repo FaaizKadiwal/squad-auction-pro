@@ -1,7 +1,8 @@
 import type { TournamentConfig, Team, Player, SoldPlayer } from '@/types';
-import type { DraftState } from '@/types/draft';
+import type { DraftPhase, DraftState } from '@/types/draft';
 import type { RulesDoc } from '@/types/rules';
-import { APP_NAME } from '@/constants/auction';
+import { APP_NAME, getMode } from '@/constants/auction';
+import { initialDraftState } from '@/utils/draft';
 
 /** Bumped when the persisted shape changes in a way that breaks older backups. */
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -48,6 +49,31 @@ export function buildBackup(input: BackupInput): string {
   return JSON.stringify(data, null, 2);
 }
 
+const DRAFT_PHASES: readonly DraftPhase[] = ['captains', 'order', 'preview', 'drafting', 'finalized'];
+
+/**
+ * The backup's draft state if the Draft tab can run it — a known phase and a
+ * base order that is exactly the backup's teams — otherwise null. Seeds missing
+ * from an older backup are read as "not recorded".
+ */
+function readDraftState(raw: unknown, teams: Team[]): DraftState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as Partial<DraftState>;
+  const phase = DRAFT_PHASES.find((p) => p === s.phase);
+  if (!phase || !Array.isArray(s.baseOrder)) return null;
+  const teamIds = new Set(teams.map((t) => t?.id));
+  const order = s.baseOrder;
+  if (order.length !== teamIds.size || new Set(order).size !== order.length || !order.every((id) => teamIds.has(id))) {
+    return null;
+  }
+  return {
+    phase,
+    baseOrder: order,
+    seed: typeof s.seed === 'string' ? s.seed : '',
+    captainSeed: typeof s.captainSeed === 'string' ? s.captainSeed : '',
+  };
+}
+
 /** Parse + validate a backup file's structure and schema version before it may be loaded (§2.19.2). */
 export function parseBackup(json: string): { ok: true; data: BackupData } | { ok: false; error: string } {
   let d: unknown;
@@ -66,5 +92,19 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
   if (!b.config || !Array.isArray(b.teams) || !Array.isArray(b.players) || !Array.isArray(b.soldPlayers)) {
     return { ok: false, error: 'The backup is missing required data (config, teams, players, or picks).' };
   }
-  return { ok: true, data: b as BackupData };
+
+  // A draft tournament cannot run without its draft state — the Draft tab would
+  // be blank. With no picks made a fresh one loses nothing; with picks made the
+  // order they were made in cannot be rebuilt, so the file is refused.
+  let draftState: DraftState | null = b.draftState ?? null;
+  if (getMode(b.config) === 'draft') {
+    draftState = readDraftState(b.draftState, b.teams);
+    if (!draftState) {
+      if (b.soldPlayers.length > 0) {
+        return { ok: false, error: 'This draft backup has picks but no usable pick order, so it cannot be restored.' };
+      }
+      draftState = initialDraftState(b.teams);
+    }
+  }
+  return { ok: true, data: { ...(b as BackupData), draftState } };
 }

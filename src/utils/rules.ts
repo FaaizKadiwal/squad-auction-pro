@@ -134,6 +134,14 @@ function auctionRules(config: TournamentConfig): RuleSection[] {
     return { text: `${cat.name.toUpperCase()}: ${limit}.` };
   });
 
+  // What the app does with a player nobody bids on (App.handleUnsold): one tier
+  // down at that tier's lowest base price, or — already in the lowest tier — the
+  // base price halved. Either way the player goes straight back into the pool.
+  const tierNames = config.categories.map((c) => c.name);
+  const unsoldRule = tierNames.length > 1
+    ? `If no bids are placed, the player is declared UNSOLD and returns to the pool one category lower (${tierNames.join(' → ')}), at that category's lowest base price. A player already in ${tierNames[tierNames.length - 1]} stays there with the base price halved.`
+    : 'If no bids are placed, the player is declared UNSOLD and returns to the pool with the base price halved.';
+
   return [
     {
       title: 'Tournament Overview',
@@ -142,7 +150,7 @@ function auctionRules(config: TournamentConfig): RuleSection[] {
         { text: `${config.totalTeams} teams participate. Each team is managed by a Captain who bids on behalf of their side.` },
         { text: `Each team must consist of exactly ${config.playersPerTeam} players — 1 Captain (pre-assigned) + ${squadSize} auction picks.` },
         { text: `Total auction slots: ${totalSlots} (${config.totalTeams} teams × ${squadSize} picks each).` },
-        { text: 'Every player in the pool must be declared sold before results are finalised.' },
+        { text: `The auction ends once every team has filled its ${squadSize} picks. Players still in the pool at that point are not part of any squad.` },
       ],
     },
     {
@@ -172,7 +180,7 @@ function auctionRules(config: TournamentConfig): RuleSection[] {
         { text: 'After the base pick, captains raise bids using a single increment that scales with the current bid:' },
         ...describeBidTiers().map((line) => ({ text: `${line} per bid.`, hl: true })),
         { text: "The highest active bidder when the Auctioneer calls 'SOLD' wins the player at that final price." },
-        { text: 'If no bids are placed, the player is declared UNSOLD and may re-enter a Flash Round.' },
+        { text: unsoldRule },
       ],
     },
     {
@@ -214,7 +222,7 @@ function auctionRules(config: TournamentConfig): RuleSection[] {
       items: [
         { text: 'The auctioneer may sequence players in any order, or run category-by-category rounds.' },
         { text: "The auctioneer determines the 'Right of First Nomination' within each category." },
-        { text: 'After all players are processed, unsold players may re-enter a Flash Round at a reduced price.' },
+        { text: 'An unsold player stays in the pool at the reduced price and may be put up for bidding again at any time.' },
       ],
     },
     {
@@ -231,7 +239,7 @@ function auctionRules(config: TournamentConfig): RuleSection[] {
       title: 'Squad Lock & Post-Auction',
       icon: 'shield-check',
       items: [
-        { text: `A team's squad is locked once all ${squadSize} picks are made and the full player pool is auctioned.` },
+        { text: `A team's squad is locked once all ${squadSize} picks are made and the auction concludes.` },
         { text: 'Teams must participate with a complete and valid squad.' },
         { text: 'The list of players in a team cannot be changed after the auction concludes as it will be the final squad list.' },
         { text: 'No trades, swaps, or transfers between teams are permitted after the auction concludes.' },

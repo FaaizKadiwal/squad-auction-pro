@@ -88,7 +88,14 @@ export function useBroadcast({ config, teams, players, soldPlayers, draftState }
       }
     };
 
-    return () => { ch.close(); };
+    return () => {
+      ch.close();
+      // Forget the closed channel. A child effect can run between this cleanup
+      // and the re-open (React StrictMode re-runs effects in development, and a
+      // child's effects run before its parent's) — posting on a closed channel
+      // throws, which crashed the Draft tab when the page was reloaded mid-draft.
+      if (channelRef.current === ch) channelRef.current = null;
+    };
   }, []);
 
   // ── Broadcast methods ─────────────────────────────────────────────────────

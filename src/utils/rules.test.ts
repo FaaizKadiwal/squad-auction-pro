@@ -138,6 +138,18 @@ describe('built-in rules', () => {
     expect(text).toContain('GOLD: maximum 3 players per team.');
   });
 
+  it('describes what the app really does with an unsold player', () => {
+    const text = rulesToText(getBuiltInRules(auction));
+    expect(text).not.toContain('Flash Round');
+    expect(text).not.toContain('must be declared sold');
+    expect(text).toContain('returns to the pool one category lower (Gold → Silver → Bronze)');
+    expect(text).toContain('A player already in Bronze stays there with the base price halved.');
+    expect(text).toContain('The auction ends once every team has filled its 7 picks.');
+
+    const oneTier: TournamentConfig = { ...auction, categories: [auction.categories[0]] };
+    expect(rulesToText(getBuiltInRules(oneTier))).toContain('returns to the pool with the base price halved.');
+  });
+
   it('switches to the draft rule set in draft mode, with no budget talk', () => {
     const titles = getBuiltInRules(draft).map((s) => s.title);
     expect(titles).toContain('Draft Order');

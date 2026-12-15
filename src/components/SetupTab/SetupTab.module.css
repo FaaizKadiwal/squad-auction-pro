@@ -100,7 +100,8 @@
 /* ─── Team grid ──────────────────────────────────────────────────────────────── */
 .teamGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  /* min(): the 300px floor must not exceed a narrow window. */
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 

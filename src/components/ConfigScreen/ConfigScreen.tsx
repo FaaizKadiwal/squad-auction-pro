@@ -1,7 +1,7 @@
-import { useState, Fragment } from 'react';
+import { useEffect, useRef, useState, Fragment } from 'react';
 import type { TournamentConfig, CategoryDefinition, ValidationError, Player } from '@/types';
 import { APP_NAME, DEFAULT_CONFIG, getSquadSize, getTotalSlots } from '@/constants/auction';
-import { validateConfig } from '@/utils/auction';
+import { normaliseConfig, validateConfig } from '@/utils/auction';
 import { validateDraftConfig } from '@/utils/draft';
 import { formatPts } from '@/utils/format';
 import { darken, withAlpha } from '@/utils/color';
@@ -20,6 +20,8 @@ interface ConfigScreenProps {
   onCancel?: () => void;
   hasSoldPlayers?: boolean;
   existingPlayers?: Player[];
+  /** Edit mode: checks the edited settings against the sales already made (`budget` / `cat_max_{i}` errors). */
+  validateEdit?: (config: TournamentConfig) => ValidationError[];
 }
 
 type Step = 1 | 2 | 3;
@@ -294,6 +296,7 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
       <div className={styles.catList}>
         {cats.map((cat, i) => {
           const nameErr = getErr(errors, `cat_name_${i}`);
+          const maxErr  = getErr(errors, `cat_max_${i}`);
           return (
             <div key={i} className={styles.catCard} style={{ borderColor: withAlpha(cat.color, 0.25) }}>
               <div className={styles.catCardHeader}>
@@ -384,7 +387,7 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
 
                     <div className={styles.catFieldNum}>
                       <label className={styles.label}>Max</label>
-                      <div className={styles.catStepper}>
+                      <div className={`${styles.catStepper} ${maxErr ? styles.catStepperError : ''}`}>
                         <button type="button" className={styles.catStepBtn}
                           onClick={() => updateCat(i, { max: Math.max(0, cat.max - 1) })}
                           aria-label="Decrease maximum" disabled={cat.max <= 0}
@@ -400,15 +403,19 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
                 )}
               </div>
 
-              <span className={styles.hint}>
-                {draft.mode === 'draft'
-                  ? `Each team drafts ${cat.draftCount} from this tier`
-                  : <>
-                      {cat.min > 0 ? `Min ${cat.min}` : 'No minimum'}
-                      {' · '}
-                      {cat.max > 0 ? `Max ${cat.max} per team` : 'No limit'}
-                    </>}
-              </span>
+              {maxErr ? (
+                <span className={styles.fieldError}>{maxErr}</span>
+              ) : (
+                <span className={styles.hint}>
+                  {draft.mode === 'draft'
+                    ? `Each team drafts ${cat.draftCount} from this tier`
+                    : <>
+                        {cat.min > 0 ? `Min ${cat.min}` : 'No minimum'}
+                        {' · '}
+                        {cat.max > 0 ? `Max ${cat.max} per team` : 'No limit'}
+                      </>}
+                </span>
+              )}
             </div>
           );
         })}
@@ -417,8 +424,10 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
       {!lockDraftStructure && <button type="button" className={styles.addCatBtn} onClick={addCategory}>+ Add Category</button>}
 
       <div style={{ marginTop: 16, padding: '12px 16px', background: 'var(--surface2)', borderRadius: 10, fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
-        Tier order matters — unsold players demote down the list. The lowest tier's unsold players
-        get their base price halved instead of being removed.
+        {draft.mode === 'draft'
+          ? <>Tier order matters — the draft runs tier by tier, from the top of this list down.</>
+          : <>Tier order matters — unsold players demote down the list. The lowest tier's unsold players
+              get their base price halved instead of being removed.</>}
       </div>
     </div>
   );
@@ -517,6 +526,7 @@ export function ConfigScreen({
   onCancel,
   hasSoldPlayers = false,
   existingPlayers,
+  validateEdit,
 }: ConfigScreenProps) {
   const [step, setStep]   = useState<Step>(1);
   const [draft, setDraft] = useState<TournamentConfig>(
@@ -529,9 +539,22 @@ export function ConfigScreen({
   // (the first-launch wizard has nothing to fall back to).
   const panelRef = useFocusTrap<HTMLDivElement>(isEdit ? onCancel : undefined);
 
+  // The step body scrolls, so a refused "Next" can leave its message below the
+  // fold. Bring the first one into view — the click must never look like it did nothing.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (errors.length === 0) return;
+    bodyRef.current?.querySelector(`.${styles.fieldError}`)?.scrollIntoView({ block: 'center' });
+  }, [errors]);
+
   function updateDraft(partial: Partial<TournamentConfig>) {
     setDraft((d) => ({ ...d, ...partial }));
     setErrors([]);
+  }
+
+  /** Edit mode only: what the sales already made rule out (a budget or category max set too low). */
+  function getEditErrors(): ValidationError[] {
+    return isEdit && validateEdit ? validateEdit(normaliseConfig(draft)) : [];
   }
 
   function handleNext() {
@@ -539,6 +562,7 @@ export function ConfigScreen({
       let errs = validateConfig(draft.totalTeams, draft.playersPerTeam, draft.budget, draft.minBidReserve);
       // Draft mode has no budget/reserve fields, so ignore those checks.
       if (draft.mode === 'draft') errs = errs.filter((e) => e.field === 'totalTeams' || e.field === 'playersPerTeam');
+      if (errs.length === 0) errs = getEditErrors().filter((e) => e.field === 'budget');
       if (errs.length) { setErrors(errs); return; }
     }
     if (step === 2) {
@@ -561,6 +585,7 @@ export function ConfigScreen({
         }
       });
       if (draft.mode === 'draft') errs.push(...validateDraftConfig(draft));
+      errs.push(...getEditErrors().filter((e) => e.field.startsWith('cat_max_')));
       if (errs.length) { setErrors(errs); return; }
     }
     setStep((s) => Math.min(3, s + 1) as Step);
@@ -572,10 +597,13 @@ export function ConfigScreen({
   }
 
   function handleFinish() {
+    // Names are saved without stray spaces around them — a category called
+    // "Gold " would not match "Gold" anywhere else.
+    const clean = normaliseConfig(draft);
     if (isEdit) {
-      onSave?.(draft);
+      onSave?.(clean);
     } else {
-      onLaunch(draft);
+      onLaunch(clean);
     }
   }
 
@@ -615,7 +643,7 @@ export function ConfigScreen({
         </div>
 
         {/* Body */}
-        <div className={styles.body}>
+        <div ref={bodyRef} className={styles.body}>
           {step === 1 && (
             <Step1
               draft={draft}

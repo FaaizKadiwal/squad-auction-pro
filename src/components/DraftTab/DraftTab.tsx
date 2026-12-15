@@ -339,7 +339,7 @@ function FinalizedScreen({ teams, soldPlayers, draftState }: DraftTabProps) {
 
   const doExport = (fmt: 'csv' | 'json') => {
     const input = { config, teams, soldPlayers, draftState, generatedAt: new Date().toISOString() };
-    const base = fileBase(config.tournamentName, 'draft');
+    const base = fileBase(config.tournamentName, 'tournament');
     if (fmt === 'csv') downloadFile(`${base}_draft.csv`, buildDraftCsv(input), 'text/csv;charset=utf-8');
     else downloadFile(`${base}_draft.json`, buildDraftJson(input), 'application/json');
   };

@@ -131,6 +131,8 @@ export const IMPORT_FALLBACK_BASE_PRICE = 100;
 // ─── Live Viewer Channel ──────────────────────────────────────────────────
 
 export const LIVE_CHANNEL_NAME = 'cap_live_auction';
+/** Channel for captain devices (see utils/remoteTransport.ts) — separate from the projector's. */
+export const REMOTE_CHANNEL_NAME = 'cap_remote_control';
 
 // ─── Storage Keys ─────────────────────────────────────────────────────────────
 
@@ -143,6 +145,7 @@ export const STORAGE_KEYS = {
   DRAFT:        'cap_draft',
   BIDDING:      'cap_bidding',
   RULES:        'cap_rules',
+  REMOTE:       'cap_remote',
 } as const;
 
 // ─── Navigation Tabs ──────────────────────────────────────────────────────────

@@ -18,7 +18,9 @@
   flex-shrink: 0;
 }
 
-.logoIcon { font-size: 24px; line-height: 1; }
+.logoIcon { font-size: 24px; line-height: 1; flex-shrink: 0; }
+
+.logoName { min-width: 0; }
 
 .logoImg {
   height: 44px;
@@ -35,6 +37,9 @@
   letter-spacing: 2px;
   color: var(--accent);
   line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .logoSub {
@@ -43,6 +48,7 @@
   letter-spacing: 2px;
   text-transform: uppercase;
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .navTabs {
@@ -63,7 +69,7 @@
   font-weight: 500;
   color: var(--muted);
   background: transparent;
-  transition: all 0.2s;
+  transition: color 0.2s, background-color 0.2s;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -102,7 +108,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -138,7 +144,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -160,7 +166,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s, border-color 0.15s;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -172,13 +178,55 @@
   border-color: var(--danger);
 }
 
-@media (max-width: 900px) {
-  .logoSub, .statsWrap { display: none; }
-  .navTab { padding: 6px 10px; font-size: 12px; }
+/* ─── Fit levels ──────────────────────────────────────────────────────────────
+   One row cannot hold everything at every width, and how much it needs depends
+   on the tournament name, the logo and the figures — so the layout follows a
+   measurement, not a breakpoint. `useFitLevel` (Header.tsx) sets `data-fit` to
+   the first of these that fits:
+
+     full     one row, everything
+     tight    one row, without the subtitle
+     stacked  two rows — name + actions, then tabs + stats; the name truncates
+
+   Every child stays content-sized in all three, so the hook sees its content
+   change. Keep level-dependent rules off anything with a transition. */
+.header[data-fit='tight'] .logoSub,
+.header[data-fit='stacked'] .logoSub { display: none; }
+
+.header[data-fit='stacked'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding-block: 10px;
+}
+.header[data-fit='stacked'] .logoWrap      { grid-area: 1 / 1; justify-self: start; min-width: 0; max-width: 100%; }
+.header[data-fit='stacked'] .headerActions { grid-area: 1 / 2; }
+/* Tabs and stats share row two, one at each end. */
+.header[data-fit='stacked'] .navTabs       { grid-area: 2 / 1 / auto / -1; justify-self: start; }
+.header[data-fit='stacked'] .statsWrap     { grid-area: 2 / 1 / auto / -1; justify-self: end; }
+
+/* ─── Narrow windows (always stacked: one row needs far more than this) ─────── */
+
+/* Row two no longer holds the tabs and the stats side by side. The tabs are
+   ~376px and the stats ~160–200px (more with very large figures), so this
+   leaves room to spare. */
+@media (max-width: 720px) {
+  .header[data-fit='stacked'] .statsWrap { display: none; }
 }
 
-@media (max-width: 600px) {
-  .header { flex-wrap: wrap; padding: 10px 14px; }
-  .navTabs { order: 3; width: 100%; }
-  .navTab { flex: 1; text-align: center; font-size: 11px; }
+/* Phones: labelled actions would leave the name no room, so each becomes its
+   icon (it keeps its aria-label and tooltip), and the tabs take the full row. */
+@media (max-width: 640px) {
+  .header { padding-inline: 14px; }
+  .header[data-fit='stacked'] .navTabs { justify-self: stretch; }
+  .navTab { flex: 1; justify-content: center; padding: 6px 8px; font-size: 11px; }
+  .actionLabel { display: none; }
+  .liveBtn, .editConfigBtn, .resetBtn { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .logoImg { height: 32px; max-width: 72px; }
+}
+
+@media (max-width: 380px) {
+  .logoWrap { gap: 8px; }
+  .headerActions { gap: 4px; }
+  .navTab { padding-inline: 4px; gap: 4px; }
 }

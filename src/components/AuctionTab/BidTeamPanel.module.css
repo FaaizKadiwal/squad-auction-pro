@@ -36,7 +36,8 @@
   flex-shrink: 0;
 }
 
-.nameBlock {}
+/* min-width: 0 lets the team name truncate in a narrow panel instead of widening it. */
+.nameBlock { min-width: 0; }
 .leadTag {
   font-size: 9px;
   font-weight: 700;
