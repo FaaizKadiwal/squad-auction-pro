@@ -1,6 +1,11 @@
 import type { Category, CategoryDefinition, TournamentConfig, TournamentMode, TabId } from '@/types';
 import type { IconName } from '@/components/Icon/Icon';
 
+// ─── App Identity ────────────────────────────────────────────────────────────
+
+/** The product name, wherever the UI or an exported file shows it. (Storage keys keep their historical `cap_` prefix.) */
+export const APP_NAME = 'Squad Auction Pro';
+
 // ─── Default Categories ──────────────────────────────────────────────────────
 
 export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
@@ -12,7 +17,7 @@ export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
 // ─── Config Defaults ──────────────────────────────────────────────────────────
 
 export const DEFAULT_CONFIG: TournamentConfig = {
-  tournamentName: 'Cricket Auction',
+  tournamentName: 'My Tournament',
   mode: 'auction',
   totalTeams: 6,
   playersPerTeam: 8, // including captain → squadSize = 7 (draftCounts 2+3+2 = 7)
@@ -136,6 +141,8 @@ export const STORAGE_KEYS = {
   SOLD_PLAYERS: 'cap_sold_players',
   ACTIVE_TAB:   'cap_tab',
   DRAFT:        'cap_draft',
+  BIDDING:      'cap_bidding',
+  RULES:        'cap_rules',
 } as const;
 
 // ─── Navigation Tabs ──────────────────────────────────────────────────────────

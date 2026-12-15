@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TabId, Team, Player, SoldPlayer, TournamentConfig, DemotionResult, BidValidationResult } from '@/types';
 import type { DraftState } from '@/types/draft';
+import type { AuctionStage } from '@/types/live';
+import type { RulesDoc } from '@/types/rules';
 import { DEFAULT_TEAM_COLORS, STORAGE_KEYS, getMode } from '@/constants/auction';
-import { validateSaleEdit } from '@/utils/auction';
+import { validateSaleEdit, getStagePlayer, toBiddingPayload } from '@/utils/auction';
+import { DEFAULT_RULES_DOC, normaliseRulesDoc } from '@/utils/rules';
 import { buildBackup, parseBackup, type BackupData } from '@/utils/backup';
-import { downloadFile } from '@/utils/export';
+import { downloadFile, fileBase } from '@/utils/export';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useToast } from '@/hooks/useToast';
 import { useBroadcast } from '@/hooks/useBroadcast';
@@ -45,6 +48,12 @@ export default function App() {
   const [players,     setPlayers]     = useLocalStorage<Player[]>(STORAGE_KEYS.PLAYERS, []);
   const [soldPlayers, setSoldPlayers] = useLocalStorage<SoldPlayer[]>(STORAGE_KEYS.SOLD_PLAYERS, []);
   const [draftState,  setDraftState]  = useLocalStorage<DraftState | null>(STORAGE_KEYS.DRAFT, null);
+  // In-progress bidding lives here (not in AuctionTab) and is persisted, so a
+  // tab switch or a reload mid-bid cannot drop the current bid.
+  const [auctionStage, setAuctionStage] = useLocalStorage<AuctionStage | null>(STORAGE_KEYS.BIDDING, null);
+  // The organiser's own rules (written or uploaded on the Rules tab).
+  const [storedRules, setRulesDoc] = useLocalStorage<RulesDoc>(STORAGE_KEYS.RULES, DEFAULT_RULES_DOC);
+  const rulesDoc = useMemo(() => normaliseRulesDoc(storedRules), [storedRules]);
 
   const mode = config ? getMode(config) : 'auction';
 
@@ -69,6 +78,33 @@ export default function App() {
 
   // Live viewer broadcast (only responds to sync when config exists)
   const broadcast = useBroadcast({ config, teams, players, soldPlayers, draftState });
+
+  // A reload resets the broadcaster's in-memory phase to IDLE. If a bid was on
+  // stage, re-announce it so projectors — already open, or opened later — agree
+  // with the restored admin stage. Mount-only by design.
+  useEffect(() => {
+    if (!config || mode !== 'auction' || !auctionStage) return;
+    const player = getStagePlayer(auctionStage, players, teams);
+    if (player) broadcast.broadcastBiddingSync(toBiddingPayload(auctionStage, player));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Drop any in-progress bidding, telling the projector if one was on stage. */
+  const dropAuctionStage = useCallback(() => {
+    if (auctionStage) broadcast.broadcastBiddingCancel();
+    setAuctionStage(null);
+  }, [auctionStage, broadcast, setAuctionStage]);
+
+  // The stage only counts while it still fits the tournament (see
+  // getStagePlayer). One that no longer does — say its leading team was removed
+  // in Edit Config — is dropped rather than left half-usable, whichever tab is
+  // open.
+  const stagePlayer = useMemo(
+    () => getStagePlayer(auctionStage, players, teams),
+    [auctionStage, players, teams]
+  );
+  useEffect(() => {
+    if (auctionStage && !stagePlayer) dropAuctionStage();
+  }, [auctionStage, stagePlayer, dropAuctionStage]);
 
   // Keep SoldPlayer.teamName / teamColor in sync when teams are edited
   useEffect(() => {
@@ -105,6 +141,8 @@ export default function App() {
       setTeams(newTeams);
       setPlayers([]);
       setSoldPlayers([]);
+      dropAuctionStage();
+      setRulesDoc(DEFAULT_RULES_DOC);
       setActiveTab('setup');
       // Seed the draft state for draft tournaments (starts at the captain draw).
       setDraftState(
@@ -113,7 +151,7 @@ export default function App() {
           : null
       );
     },
-    [setConfig, setTeams, setPlayers, setSoldPlayers, setActiveTab, setDraftState]
+    [setConfig, setTeams, setPlayers, setSoldPlayers, dropAuctionStage, setRulesDoc, setActiveTab, setDraftState]
   );
 
   const confirmReset = useCallback(() => {
@@ -123,18 +161,19 @@ export default function App() {
     setPlayers([]);
     setSoldPlayers([]);
     setDraftState(null);
+    dropAuctionStage();
+    setRulesDoc(DEFAULT_RULES_DOC);
     setActiveTab('setup');
-  }, [setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, setActiveTab]);
+  }, [setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage, setRulesDoc, setActiveTab]);
 
   // ── Backup / Restore (spec §2.19) ────────────────────────────────────────────
 
   const handleExportBackup = useCallback(() => {
     if (!config) return;
-    const json = buildBackup({ config, teams, players, soldPlayers, draftState, exportedAt: new Date().toISOString() });
-    const base = (config.tournamentName || 'tournament').replace(/[^\w-]+/g, '_') || 'tournament';
-    downloadFile(`${base}_backup.json`, json, 'application/json');
+    const json = buildBackup({ config, teams, players, soldPlayers, draftState, rules: rulesDoc, exportedAt: new Date().toISOString() });
+    downloadFile(`${fileBase(config.tournamentName, 'tournament')}_backup.json`, json, 'application/json');
     showToast('Backup exported.', 'ok');
-  }, [config, teams, players, soldPlayers, draftState, showToast]);
+  }, [config, teams, players, soldPlayers, draftState, rulesDoc, showToast]);
 
   const handleImportBackup = useCallback((text: string) => {
     const result = parseBackup(text);
@@ -150,10 +189,12 @@ export default function App() {
     setPlayers(d.players);
     setSoldPlayers(d.soldPlayers);
     setDraftState(d.draftState);
+    dropAuctionStage(); // a bid on stage belongs to the tournament being replaced
+    setRulesDoc(normaliseRulesDoc(d.rules)); // older backups carry no rules → defaults
     setActiveTab('setup');
     setPendingBackup(null);
     showToast('Backup restored.', 'ok');
-  }, [pendingBackup, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, setActiveTab, showToast]);
+  }, [pendingBackup, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage, setRulesDoc, setActiveTab, showToast]);
 
   const handleConfigSave = useCallback(
     (newConfig: TournamentConfig) => {
@@ -220,9 +261,13 @@ export default function App() {
         setDraftState(null);
       }
 
+      // Switching the format away from auction leaves no Auction tab to finish
+      // (or cancel) a bid on, so drop it here.
+      if (newConfig.mode === 'draft') dropAuctionStage();
+
       setShowConfigEditor(false);
     },
-    [config, players, soldPlayers, teams, draftState, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState]
+    [config, players, soldPlayers, teams, draftState, setConfig, setTeams, setPlayers, setSoldPlayers, setDraftState, dropAuctionStage]
   );
 
   // ── Data Handlers ──────────────────────────────────────────────────────────
@@ -382,7 +427,9 @@ export default function App() {
           onImportBackup={handleImportBackup}
         />
 
-        <main className={styles.main} id="main-content">
+        {/* A plain wrapper: each tab renders its own <main> landmark, and a page
+            may only have one. The id is the skip-link target. */}
+        <div className={styles.main} id="main-content">
           {activeTab === 'setup' && (
             <ErrorBoundary fallbackLabel="Setup Tab">
               <SetupTab
@@ -391,6 +438,7 @@ export default function App() {
                 players={players}
                 onPlayersChange={setPlayers}
                 onToast={showToast}
+                stagedPlayerId={mode === 'auction' ? stagePlayer?.id ?? null : null}
               />
             </ErrorBoundary>
           )}
@@ -401,6 +449,8 @@ export default function App() {
                 teams={teams}
                 players={players}
                 soldPlayers={soldPlayers}
+                stage={auctionStage}
+                onStageChange={setAuctionStage}
                 onSell={handleSell}
                 onUnsold={handleUnsold}
                 onUndoLastSale={handleUndoLastSale}
@@ -429,16 +479,16 @@ export default function App() {
 
           {activeTab === 'squads' && (
             <ErrorBoundary fallbackLabel="Squads Tab">
-              <SquadsTab teams={teams} soldPlayers={soldPlayers} onEditSale={handleEditSale} onReturnToPool={handleReturnToPool} onToast={showToast} />
+              <SquadsTab teams={teams} players={players} soldPlayers={soldPlayers} onEditSale={handleEditSale} onReturnToPool={handleReturnToPool} onToast={showToast} />
             </ErrorBoundary>
           )}
 
           {activeTab === 'rules' && (
             <ErrorBoundary fallbackLabel="Rules Tab">
-              <RulesTab />
+              <RulesTab rules={rulesDoc} onRulesChange={setRulesDoc} onToast={showToast} />
             </ErrorBoundary>
           )}
-        </main>
+        </div>
 
         <ToastContainer toasts={toasts} exitingIds={exitingIds} onDismiss={dismissToast} />
       </div>

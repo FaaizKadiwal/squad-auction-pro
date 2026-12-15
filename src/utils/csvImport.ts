@@ -283,9 +283,9 @@ export function buildPlayersTemplate(config: TournamentConfig): string {
     (isDraft ? [name, cat, desc] : [name, cat, desc, price]);
   const rows = [
     header,
-    example('Player One',   cats[0] ?? 'Gold',                     'Right-hand top-order batter', '500'),
-    example('Player Two',   cats[1] ?? cats[0] ?? 'Silver',        'Right-arm fast bowler',       '400'),
-    example('Player Three', cats[cats.length - 1] ?? 'Bronze',     'All-rounder',                 '300'),
+    example('Player One',   cats[0] ?? 'Gold',                     'Experienced, 3x tournament MVP', '500'),
+    example('Player Two',   cats[1] ?? cats[0] ?? 'Silver',        'Quick and consistent',           '400'),
+    example('Player Three', cats[cats.length - 1] ?? 'Bronze',     'Promising newcomer',             '300'),
   ];
   return rows.map((row) => row.map(csvEscape).join(',')).join('\r\n');
 }

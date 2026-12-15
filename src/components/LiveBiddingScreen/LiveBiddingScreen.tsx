@@ -38,7 +38,12 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
       const latest = log[0];
       const prevBid = log.length > 1 ? log[1].bid : player.basePrice;
       const team = teams.find((t) => t.id === latest.teamId);
-      setBidPop({ teamName: latest.teamName, teamColor: latest.teamColor, teamLogo: team?.logoBase64 ?? null, raise: latest.bid - prevBid });
+      setBidPop({
+        teamName: teamLabel({ name: latest.teamName, id: latest.teamId }),
+        teamColor: latest.teamColor,
+        teamLogo: team?.logoBase64 ?? null,
+        raise: latest.bid - prevBid,
+      });
       const timer = setTimeout(() => setBidPop(null), 3000);
       prevLogLen.current = log.length;
       return () => clearTimeout(timer);

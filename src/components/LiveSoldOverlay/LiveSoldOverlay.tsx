@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { TournamentConfig } from '@/types';
 import type { SoldPayload } from '@/types/live';
 import { getCategoryStyle } from '@/constants/auction';
-import { formatPts } from '@/utils/format';
+import { formatPts, teamLabel } from '@/utils/format';
 import { Avatar } from '@/components/Avatar/Avatar';
 import styles from './LiveSoldOverlay.module.css';
 
@@ -27,7 +27,7 @@ const PARTICLES = [
 
 /**
  * Derive a short identity from the team name for the welcome message.
- * "Karachi Kings" → "KINGS"   |   "Red Devils FC" → "DEVILS FC"
+ * "Northside Lions" → "LIONS"   |   "Red Devils FC" → "DEVILS FC"
  * Single-word names are returned as-is.
  */
 function getTeamNickname(teamName: string): string {
@@ -37,7 +37,10 @@ function getTeamNickname(teamName: string): string {
 
 export function LiveSoldOverlay({ lastSold, config }: LiveSoldOverlayProps) {
   const catStyle  = getCategoryStyle(config, lastSold.player.category);
-  const nickname  = getTeamNickname(lastSold.teamName);
+  // An unnamed team shows as "Team {id}" everywhere, including here — and that
+  // fallback is used whole, since dropping its first word would leave just "3".
+  const teamName  = teamLabel({ name: lastSold.teamName, id: lastSold.teamId });
+  const nickname  = lastSold.teamName.trim() ? getTeamNickname(lastSold.teamName) : teamName.toUpperCase();
 
   const particles = useMemo(() =>
     PARTICLES.map((p, i) => (
@@ -66,7 +69,7 @@ export function LiveSoldOverlay({ lastSold, config }: LiveSoldOverlayProps) {
         {lastSold.teamLogoBase64 ? (
           <img
             src={lastSold.teamLogoBase64}
-            alt={lastSold.teamName}
+            alt={teamName}
             className={styles.teamLogo}
           />
         ) : (
@@ -74,7 +77,7 @@ export function LiveSoldOverlay({ lastSold, config }: LiveSoldOverlayProps) {
             className={styles.teamLogoFallback}
             style={{ color: lastSold.teamColor }}
           >
-            {lastSold.teamName.slice(0, 2).toUpperCase()}
+            {teamName.slice(0, 2).toUpperCase()}
           </div>
         )}
       </div>
@@ -108,13 +111,13 @@ export function LiveSoldOverlay({ lastSold, config }: LiveSoldOverlayProps) {
         <div className={styles.teamRow}>
           <Avatar
             src={lastSold.teamLogoBase64}
-            name={lastSold.teamName}
+            name={teamName}
             size={52}
             color={lastSold.teamColor}
             square
           />
           <span className={styles.teamName} style={{ color: lastSold.teamColor }}>
-            {lastSold.teamName}
+            {teamName}
           </span>
         </div>
 

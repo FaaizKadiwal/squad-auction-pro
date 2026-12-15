@@ -1,13 +1,17 @@
 import type { TournamentConfig, Team, Player, SoldPlayer } from '@/types';
 import type { DraftState } from '@/types/draft';
+import type { RulesDoc } from '@/types/rules';
+import { APP_NAME } from '@/constants/auction';
 
 /** Bumped when the persisted shape changes in a way that breaks older backups. */
 export const BACKUP_SCHEMA_VERSION = 1;
-const APP_TAG = 'cricket-auction-pro';
+const APP_TAG = 'squad-auction-pro';
+/** Tags written under the app's earlier names — backups made then must still import. */
+const LEGACY_APP_TAGS: readonly string[] = ['cricket-auction-pro'];
 
 /** A full, portable snapshot of a tournament (spec §2.19 — complete state, not just results). */
 export interface BackupData {
-  app: typeof APP_TAG;
+  app: string;
   schemaVersion: number;
   exportedAt: string;
   config: TournamentConfig;
@@ -15,6 +19,8 @@ export interface BackupData {
   players: Player[];
   soldPlayers: SoldPlayer[];
   draftState: DraftState | null;
+  /** The organiser's rules. Absent from backups made before custom rules existed — treat as "none written". */
+  rules?: RulesDoc;
 }
 
 export interface BackupInput {
@@ -23,6 +29,7 @@ export interface BackupInput {
   players: Player[];
   soldPlayers: SoldPlayer[];
   draftState: DraftState | null;
+  rules: RulesDoc;
   exportedAt: string; // ISO — caller owns the Date side effect
 }
 
@@ -36,6 +43,7 @@ export function buildBackup(input: BackupInput): string {
     players: input.players,
     soldPlayers: input.soldPlayers,
     draftState: input.draftState,
+    rules: input.rules,
   };
   return JSON.stringify(data, null, 2);
 }
@@ -49,7 +57,9 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
     return { ok: false, error: 'That file is not valid JSON.' };
   }
   const b = d as Partial<BackupData>;
-  if (!b || b.app !== APP_TAG) return { ok: false, error: 'This is not a Cricket Auction Pro backup file.' };
+  if (!b || typeof b.app !== 'string' || (b.app !== APP_TAG && !LEGACY_APP_TAGS.includes(b.app))) {
+    return { ok: false, error: `This is not a ${APP_NAME} backup file.` };
+  }
   if (typeof b.schemaVersion !== 'number' || b.schemaVersion > BACKUP_SCHEMA_VERSION) {
     return { ok: false, error: `Unsupported backup version (${b.schemaVersion}). This app supports up to v${BACKUP_SCHEMA_VERSION}.` };
   }

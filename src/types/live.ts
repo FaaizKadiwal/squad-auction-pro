@@ -31,6 +31,28 @@ export interface SoldPayload {
   finalPrice: number;
 }
 
+// ─── Admin Stage (persisted) ────────────────────────────────────────────────
+
+/** One step of the Undo Bid stack: the bid and leader as they stood before a raise. */
+export interface BidSnapshot {
+  bid: number;
+  teamId: number | null;
+}
+
+/**
+ * The admin's in-progress bidding. Owned by App and persisted
+ * (`STORAGE_KEYS.BIDDING`) so switching tabs or reloading mid-bid cannot drop a
+ * live bid. Holds the player's id, not a copy — the pool stays the one source
+ * for the player record (resolve it with `getStagePlayer`).
+ */
+export interface AuctionStage {
+  playerId: number;
+  currentBid: number;
+  leadingTeamId: number | null;
+  log: BidLogEntry[];      // newest first, capped at MAX_LOG_ENTRIES
+  history: BidSnapshot[];  // undo stack, oldest first
+}
+
 // ─── Admin → Viewer Messages ────────────────────────────────────────────────
 
 /** Unsold-overlay details, carried by both UNSOLD and SYNC_STATE (so a viewer

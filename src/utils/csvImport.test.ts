@@ -23,8 +23,8 @@ describe('parseCsvRows (RFC-4180)', () => {
   });
 
   it('handles quoted commas, escaped quotes, and embedded newlines', () => {
-    expect(parseCsvRows('Name,Desc\n"Smith, John",Opener'))
-      .toEqual([['Name', 'Desc'], ['Smith, John', 'Opener']]);
+    expect(parseCsvRows('Name,Desc\n"Smith, John",Veteran'))
+      .toEqual([['Name', 'Desc'], ['Smith, John', 'Veteran']]);
     expect(parseCsvRows('Name\n"He said ""hi"""')).toEqual([['Name'], ['He said "hi"']]);
     expect(parseCsvRows('Name,Bio\nAmy,"line1\nline2"')).toEqual([['Name', 'Bio'], ['Amy', 'line1\nline2']]);
   });

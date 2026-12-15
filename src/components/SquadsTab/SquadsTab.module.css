@@ -13,6 +13,87 @@
   margin-bottom: 24px;
 }
 
+/* ─── Results export bar (auction mode) ──────────────────────────────────────── */
+/* Same recipe as the Setup tab's CSV import toolbar, so the two read as a pair. */
+.exportBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.exportInfo {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.exportTitle {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.exportHint {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.exportHint strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.exportDot {
+  margin: 0 8px;
+  color: var(--muted);
+}
+
+.exportBtn,
+.exportBtnQuiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--transition-base), color var(--transition-base), border-color var(--transition-base);
+}
+
+.exportBtn {
+  padding: 7px 14px;
+  border: 1px solid var(--accent);
+  background: var(--surface2);
+  color: var(--accent);
+  font-weight: 700;
+}
+.exportBtn:hover:not(:disabled) { background: var(--accent); color: #000; }
+
+.exportBtnQuiet {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.exportBtnQuiet:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+
+.exportBtn:disabled,
+.exportBtnQuiet:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -263,5 +344,13 @@
 @media (max-width: 700px) {
   .grid {
     grid-template-columns: 1fr;
+  }
+
+  /* Summary on its own line, the two export buttons sharing the next. */
+  .exportInfo { flex-basis: 100%; }
+  .exportBtn,
+  .exportBtnQuiet {
+    flex: 1;
+    justify-content: center;
   }
 }

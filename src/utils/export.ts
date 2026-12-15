@@ -1,7 +1,8 @@
-import type { TournamentConfig, Team, SoldPlayer } from '@/types';
+import type { TournamentConfig, Team, Player, SoldPlayer } from '@/types';
 import type { DraftState } from '@/types/draft';
+import { getTotalSlots } from '@/constants/auction';
 import { getRoundSchedule } from '@/utils/draft';
-import { getSquad } from '@/utils/auction';
+import { getSquad, getSpent, getTotalSpent } from '@/utils/auction';
 import { teamLabel, teamNameById } from '@/utils/format';
 
 export interface DraftExportInput {
@@ -75,6 +76,107 @@ export function buildDraftJson({ config, teams, soldPlayers, draftState, generat
     null,
     2,
   );
+}
+
+// ─── Auction results ──────────────────────────────────────────────────────────
+
+export interface AuctionExportInput {
+  config: TournamentConfig;
+  teams: Team[];
+  players: Player[];        // the whole pool — players nobody bought are listed too
+  soldPlayers: SoldPlayer[]; // in sale order
+  generatedAt: string;      // ISO timestamp — passed in, as for the draft export
+}
+
+/** Pool players with no sale recorded, in pool order. `soldPlayers` is the source of truth. */
+function getNotSold(players: Player[], soldPlayers: SoldPlayer[]): Player[] {
+  const soldIds = new Set(soldPlayers.map((s) => s.id));
+  return players.filter((p) => !soldIds.has(p.id));
+}
+
+/**
+ * Auction results as CSV — one row per player: every sale in sale order (its
+ * `Lot` number), then the players not sold. Prices are plain numbers so a
+ * spreadsheet can sum or pivot them by team.
+ */
+export function buildAuctionCsv({ teams, players, soldPlayers }: AuctionExportInput): string {
+  const rows: string[][] = [
+    ['Lot', 'Player', 'Category', 'Base Price', 'Status', 'Team', 'Captain', 'Final Price', 'Time'],
+  ];
+  soldPlayers.forEach((sp, i) => {
+    const team = teams.find((t) => t.id === sp.teamId);
+    rows.push([
+      String(i + 1),
+      sp.name,
+      sp.category,
+      String(sp.basePrice),
+      'Sold',
+      teamNameById(teams, sp.teamId),
+      team?.captain ?? '',
+      String(sp.finalPrice),
+      sp.soldAt ?? '',
+    ]);
+  });
+  for (const p of getNotSold(players, soldPlayers)) {
+    rows.push(['', p.name, p.category, String(p.basePrice), 'Not sold', '', '', '', '']);
+  }
+  return rows.map((row) => row.map(csvEscape).join(',')).join('\r\n');
+}
+
+/** Full auction results as structured JSON — totals, per-team rosters with budgets, and the ordered sale history. */
+export function buildAuctionJson({ config, teams, players, soldPlayers, generatedAt }: AuctionExportInput): string {
+  const rosters = teams.map((team) => {
+    const spent = getSpent(team.id, soldPlayers);
+    return {
+      team: teamLabel(team),
+      captain: team.captain || null,
+      spent,
+      remaining: config.budget - spent,
+      players: getSquad(team.id, soldPlayers).map((sp) => ({
+        name: sp.name, category: sp.category, basePrice: sp.basePrice, price: sp.finalPrice,
+      })),
+    };
+  });
+
+  const history = soldPlayers.map((sp, i) => ({
+    lot: i + 1,
+    player: sp.name,
+    category: sp.category,
+    basePrice: sp.basePrice,
+    price: sp.finalPrice,
+    team: teamNameById(teams, sp.teamId),
+    timestamp: sp.soldAt ?? null,
+  }));
+
+  const notSold = getNotSold(players, soldPlayers).map((p) => ({
+    name: p.name, category: p.category, basePrice: p.basePrice,
+  }));
+
+  return JSON.stringify(
+    {
+      tournament: config.tournamentName,
+      mode: 'auction',
+      generatedAt,
+      budget: config.budget,
+      totals: {
+        sold: soldPlayers.length,
+        slots: getTotalSlots(config),
+        spent: getTotalSpent(soldPlayers),
+      },
+      rosters,
+      history,
+      notSold,
+    },
+    null,
+    2,
+  );
+}
+
+// ─── Files ────────────────────────────────────────────────────────────────────
+
+/** A filename-safe stem from the tournament name (`Summer Cup 2026` → `Summer_Cup_2026`), or `fallback` when it has none. */
+export function fileBase(tournamentName: string, fallback: string): string {
+  return (tournamentName || fallback).replace(/[^\w-]+/g, '_') || fallback;
 }
 
 /** Trigger a client-side file download. */

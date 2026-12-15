@@ -1,10 +1,13 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { Team, Player, SoldPlayer, Category, DemotionResult } from '@/types';
 import type { BidIncrement } from '@/constants/auction';
-import type { BidLogEntry } from '@/types/live';
+import type { AuctionStage, BidLogEntry } from '@/types/live';
 import type { BroadcastHandle } from '@/hooks/useBroadcast';
 import { getCategoryStyle, getActiveIncrement, getTotalSlots, MAX_LOG_ENTRIES, LOW_BUDGET_THRESHOLD } from '@/constants/auction';
-import { getBidCap, getSquad, getSpent, getCapStatus, getCategoryNeeds, getTotalSpent, countByCategory, validateBid } from '@/utils/auction';
+import {
+  getBidCap, getSquad, getSpent, getCapStatus, getCategoryNeeds, getTotalSpent, countByCategory, validateBid,
+  getStagePlayer, toBiddingPayload,
+} from '@/utils/auction';
 import { formatPts, formatPct, getBarColorToken, teamLabel } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 import { useTournament } from '@/context/TournamentContext';
@@ -17,20 +20,13 @@ import styles from './AuctionTab.module.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-/** Admin-side bid-log row — the broadcast BidLogEntry plus the player it was for. */
-interface LogEntry extends BidLogEntry {
-  player: string;
-}
-
-interface BidSnapshot {
-  bid: number;
-  teamId: number | null;
-}
-
 interface AuctionTabProps {
   teams: Team[];
   players: Player[];
   soldPlayers: SoldPlayer[];
+  /** In-progress bidding — owned and persisted by App so it survives a tab switch or reload. */
+  stage: AuctionStage | null;
+  onStageChange: (stage: AuctionStage | null) => void;
   onSell: (player: Player, teamId: number, finalPrice: number) => void;
   onUnsold: (playerId: number) => DemotionResult;
   onUndoLastSale: () => SoldPlayer | null;
@@ -38,19 +34,31 @@ interface AuctionTabProps {
   broadcast?: BroadcastHandle;
 }
 
+/** A stage as bidding opens: at the base price, no leader, nothing to undo. */
+function openingStage(player: Player): AuctionStage {
+  return { playerId: player.id, currentBid: player.basePrice, leadingTeamId: null, log: [], history: [] };
+}
+
 // ─── AuctionTab ───────────────────────────────────────────────────────────────
 
-export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUndoLastSale, onToast, broadcast }: AuctionTabProps) {
+export function AuctionTab({
+  teams, players, soldPlayers, stage, onStageChange, onSell, onUnsold, onUndoLastSale, onToast, broadcast,
+}: AuctionTabProps) {
   const { config, squadSize } = useTournament();
 
-  const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
-  const [currentBid,    setCurrentBid]    = useState(0);
-  const [leadingTeamId, setLeadingTeamId] = useState<number | null>(null);
   const [filterCat,     setFilterCat]     = useState<Category | 'All'>('All');
   const [search,        setSearch]        = useState('');
-  const [log,           setLog]           = useState<LogEntry[]>([]);
-  const [bidHistory,    setBidHistory]    = useState<BidSnapshot[]>([]);
   const [confirmingSale, setConfirmingSale] = useState(false);
+
+  // The stage only counts while it still fits the pool (see getStagePlayer);
+  // `live` is the stage narrowed to that case, and everything below reads it.
+  // (App drops a stage that stops fitting; this keeps the render safe meanwhile.)
+  const currentPlayer = useMemo(() => getStagePlayer(stage, players, teams), [stage, players, teams]);
+  const live          = currentPlayer ? stage : null;
+  const currentBid    = live?.currentBid ?? 0;
+  const leadingTeamId = live?.leadingTeamId ?? null;
+  const log           = live?.log ?? [];
+  const canUndoBid    = (live?.history.length ?? 0) > 0;
 
   const pending       = useMemo(() => players.filter((p) => p.status === 'pending'), [players]);
   const displayPending = useMemo(() => {
@@ -68,68 +76,75 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
   const totalSlots  = getTotalSlots(config);
 
   const startBidding = useCallback((player: Player) => {
-    setCurrentPlayer(player);
-    setCurrentBid(player.basePrice);
-    setLeadingTeamId(null);
-    setLog([]);
-    setBidHistory([]);
+    onStageChange(openingStage(player));
     broadcast?.broadcastBiddingStart(player, player.basePrice);
-  }, [broadcast]);
+  }, [onStageChange, broadcast]);
 
-  const handleBid = useCallback((teamId: number, increment: BidIncrement) => {
-    if (!currentPlayer) return;
-    const newBid = currentBid + increment;
-    const team   = teams.find((t) => t.id === teamId);
-    if (!team) return;
-    const result = validateBid(teamId, soldPlayers, currentPlayer.category, newBid, config);
-    if (!result.valid) {
-      onToast(`${team.name}: ${result.reason}`, 'warn');
-      return;
-    }
-    setBidHistory((prev) => [...prev, { bid: currentBid, teamId: leadingTeamId }]);
-    setCurrentBid(newBid);
-    setLeadingTeamId(teamId);
-    setLog((prev) => [
-      { teamId, teamName: team.name, teamColor: team.color, bid: newBid, player: currentPlayer.name },
-      ...prev.slice(0, MAX_LOG_ENTRIES - 1),
-    ]);
-    broadcast?.broadcastBidUpdate(newBid, teamId, { teamId, teamName: team.name, teamColor: team.color, bid: newBid });
-  }, [currentPlayer, currentBid, leadingTeamId, teams, soldPlayers, config, onToast, broadcast]);
-
-  const handleBasePick = useCallback((teamId: number) => {
-    if (!currentPlayer) return;
+  /** Make `teamId` the leader at `bid` — a raise, or a base pick when `bid` is the current bid. */
+  const placeBid = useCallback((teamId: number, bid: number) => {
+    if (!live || !currentPlayer) return;
+    // A team never bids against itself (its panel buttons are disabled too).
+    if (teamId === live.leadingTeamId) return;
     const team = teams.find((t) => t.id === teamId);
     if (!team) return;
-    const result = validateBid(teamId, soldPlayers, currentPlayer.category, currentBid, config);
+    const result = validateBid(teamId, soldPlayers, currentPlayer.category, bid, config);
     if (!result.valid) {
-      onToast(`${team.name}: ${result.reason}`, 'warn');
+      onToast(`${teamLabel(team)}: ${result.reason}`, 'warn');
       return;
     }
-    setBidHistory((prev) => [...prev, { bid: currentBid, teamId: leadingTeamId }]);
-    setLeadingTeamId(teamId);
-    setLog((prev) => [
-      { teamId, teamName: team.name, teamColor: team.color, bid: currentBid, player: currentPlayer.name },
-      ...prev.slice(0, MAX_LOG_ENTRIES - 1),
-    ]);
-    broadcast?.broadcastBidUpdate(currentBid, teamId, { teamId, teamName: team.name, teamColor: team.color, bid: currentBid });
-  }, [currentPlayer, currentBid, leadingTeamId, teams, soldPlayers, config, onToast, broadcast]);
+    const entry: BidLogEntry = { teamId, teamName: team.name, teamColor: team.color, bid };
+    onStageChange({
+      ...live,
+      currentBid: bid,
+      leadingTeamId: teamId,
+      log: [entry, ...live.log.slice(0, MAX_LOG_ENTRIES - 1)],
+      history: [...live.history, { bid: live.currentBid, teamId: live.leadingTeamId }],
+    });
+    broadcast?.broadcastBidUpdate(bid, teamId, entry);
+  }, [live, currentPlayer, teams, soldPlayers, config, onToast, onStageChange, broadcast]);
+
+  const handleBid = useCallback(
+    (teamId: number, increment: BidIncrement) => placeBid(teamId, currentBid + increment),
+    [placeBid, currentBid]
+  );
+
+  const handleBasePick = useCallback(
+    (teamId: number) => placeBid(teamId, currentBid),
+    [placeBid, currentBid]
+  );
 
   const resetStage = useCallback(() => {
-    setCurrentPlayer(null); setCurrentBid(0); setLeadingTeamId(null); setLog([]); setBidHistory([]);
+    onStageChange(null);
     broadcast?.broadcastBiddingCancel();
-  }, [broadcast]);
+  }, [onStageChange, broadcast]);
+
+  /**
+   * The leading team, once its bid is re-checked against the squads as they
+   * stand now. A bid outlives a visit to another tab, so a sale corrected in
+   * Squads (or a budget edit) can leave a bid that was fine when placed no
+   * longer affordable — that must not be sold as-is.
+   */
+  const getSaleTeam = useCallback((): Team | null => {
+    if (!currentPlayer || !leadingTeamId) { onToast('No bid placed yet.', 'warn'); return null; }
+    const team = teams.find((t) => t.id === leadingTeamId);
+    if (!team) return null;
+    const result = validateBid(leadingTeamId, soldPlayers, currentPlayer.category, currentBid, config);
+    if (!result.valid) {
+      onToast(`${teamLabel(team)} can no longer take this bid — ${result.reason} Undo the bid or restart.`, 'warn');
+      return null;
+    }
+    return team;
+  }, [currentPlayer, leadingTeamId, currentBid, teams, soldPlayers, config, onToast]);
 
   // SOLD button opens a confirmation guarding against selling to the wrong team.
   const requestSale = useCallback(() => {
-    if (!currentPlayer || !leadingTeamId) { onToast('No bid placed yet.', 'warn'); return; }
-    setConfirmingSale(true);
-  }, [currentPlayer, leadingTeamId, onToast]);
+    if (getSaleTeam()) setConfirmingSale(true);
+  }, [getSaleTeam]);
 
   const confirmSale = useCallback(() => {
-    if (!currentPlayer || !leadingTeamId) { onToast('No bid placed yet.', 'warn'); return; }
-    const team = teams.find((t) => t.id === leadingTeamId);
-    if (!team) return;
+    const team = getSaleTeam();
     setConfirmingSale(false);
+    if (!team || !currentPlayer || !leadingTeamId) return;
     onSell(currentPlayer, leadingTeamId, currentBid);
 
     // Broadcast SOLD before resetStage (which broadcasts CANCEL)
@@ -145,10 +160,10 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
     const updatedPlayers = players.map((p) => p.id === currentPlayer.id ? { ...p, status: 'sold' as const } : p);
     broadcast?.broadcastSold(soldPayload, updatedSold, updatedPlayers);
 
-    onToast(`${currentPlayer.name} SOLD to ${team.name} for ${formatPts(currentBid)} pts!`, 'ok');
-    // Reset stage without broadcasting cancel (sale broadcast takes priority)
-    setCurrentPlayer(null); setCurrentBid(0); setLeadingTeamId(null); setLog([]); setBidHistory([]);
-  }, [currentPlayer, leadingTeamId, currentBid, teams, soldPlayers, players, onSell, onToast, broadcast]);
+    onToast(`${currentPlayer.name} SOLD to ${teamLabel(team)} for ${formatPts(currentBid)} pts!`, 'ok');
+    // Clear the stage without broadcasting cancel (the sale broadcast takes priority)
+    onStageChange(null);
+  }, [getSaleTeam, currentPlayer, leadingTeamId, currentBid, soldPlayers, players, onSell, onToast, onStageChange, broadcast]);
 
   const markUnsold = useCallback(() => {
     if (!currentPlayer) return;
@@ -171,38 +186,33 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
       updatedPlayers = players.map((p) => p.id === currentPlayer.id ? { ...p, status: 'unsold' as const } : p);
     }
     broadcast?.broadcastUnsold(currentPlayer, result.demoted, result.newCategory, updatedPlayers, result.halvedInPlace);
-    // Reset stage without broadcasting cancel
-    setCurrentPlayer(null); setCurrentBid(0); setLeadingTeamId(null); setLog([]); setBidHistory([]);
-  }, [currentPlayer, players, onUnsold, onToast, broadcast]);
+    // Clear the stage without broadcasting cancel
+    onStageChange(null);
+  }, [currentPlayer, players, onUnsold, onToast, onStageChange, broadcast]);
 
   const undoLastBid = useCallback(() => {
-    if (bidHistory.length === 0 || !currentPlayer) return;
-    const prev = bidHistory[bidHistory.length - 1];
-    const newLog = log.slice(1);
-    setBidHistory((h) => h.slice(0, -1));
-    setCurrentBid(prev.bid);
-    setLeadingTeamId(prev.teamId);
-    setLog(newLog);
-    // Roll the live viewer back to the restored bid state (BID_UPDATE only adds).
-    broadcast?.broadcastBiddingSync({
-      player: currentPlayer,
+    if (!live || !currentPlayer || live.history.length === 0) return;
+    const prev = live.history[live.history.length - 1];
+    const rolledBack: AuctionStage = {
+      ...live,
       currentBid: prev.bid,
       leadingTeamId: prev.teamId,
-      log: newLog.map((e) => ({ teamId: e.teamId, teamName: e.teamName, teamColor: e.teamColor, bid: e.bid })),
-    });
-  }, [bidHistory, currentPlayer, log, broadcast]);
+      log: live.log.slice(1),
+      history: live.history.slice(0, -1),
+    };
+    onStageChange(rolledBack);
+    // Roll the live viewer back to the restored bid state (BID_UPDATE only adds).
+    broadcast?.broadcastBiddingSync(toBiddingPayload(rolledBack, currentPlayer));
+  }, [live, currentPlayer, onStageChange, broadcast]);
 
   const restartBidding = useCallback(() => {
     if (!currentPlayer) return;
-    setCurrentBid(currentPlayer.basePrice);
-    setLeadingTeamId(null);
-    setLog([]);
-    setBidHistory([]);
+    onStageChange(openingStage(currentPlayer));
     onToast(`Bidding restarted for ${currentPlayer.name}`, 'warn');
     // Reuse BIDDING_START to reset the viewer to base with an empty log; phase
     // stays BIDDING so no logo-transition sting re-fires.
     broadcast?.broadcastBiddingStart(currentPlayer, currentPlayer.basePrice);
-  }, [currentPlayer, onToast, broadcast]);
+  }, [currentPlayer, onStageChange, onToast, broadcast]);
 
   const handleUndoSale = useCallback(() => {
     const undone = onUndoLastSale();
@@ -326,7 +336,7 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
                     {leadingTeam ? (
                       <>
                         <Avatar src={leadingTeam.logoBase64} name={leadingTeam.name} size={18} color={leadingTeam.color} square />
-                        <span><Icon name="trophy" size={14} /> <strong>{leadingTeam.name}</strong></span>
+                        <span><Icon name="trophy" size={14} /> <strong>{teamLabel(leadingTeam)}</strong></span>
                       </>
                     ) : (
                       <span>No bids yet</span>
@@ -353,12 +363,12 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
                 <div className={styles.actionArea}>
                   <div className={styles.actionRow}>
                     <button className={styles.btnSold} onClick={requestSale} disabled={!leadingTeamId}>
-                      <Icon name="gavel" size={14} /> SOLD{leadingTeam ? ` — ${leadingTeam.name}` : ''}
+                      <Icon name="gavel" size={14} /> SOLD{leadingTeam ? ` — ${teamLabel(leadingTeam)}` : ''}
                     </button>
                     <button className={styles.btnUnsold} onClick={markUnsold}><Icon name="x-circle" size={14} /> Unsold</button>
                   </div>
                   <div className={styles.actionRowSecondary}>
-                    <button className={styles.btnUndo} onClick={undoLastBid} disabled={bidHistory.length === 0}>
+                    <button className={styles.btnUndo} onClick={undoLastBid} disabled={!canUndoBid}>
                       ↩ Undo Bid
                     </button>
                     <button className={styles.btnRestart} onClick={restartBidding}><Icon name="refresh" size={13} /> Restart</button>
@@ -459,8 +469,8 @@ export function AuctionTab({ teams, players, soldPlayers, onSell, onUnsold, onUn
               <div className={styles.logScroll} role="log" aria-live="polite">
                 {log.map((e, i) => (
                   <div key={i} className={styles.logEntry}>
-                    <span style={{ color: e.teamColor, fontWeight: 700 }}>{e.teamName}</span>
-                    <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.player}</span>
+                    <span style={{ color: e.teamColor, fontWeight: 700 }}>{teamLabel({ name: e.teamName, id: e.teamId })}</span>
+                    <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentPlayer?.name}</span>
                     <span style={{ color: 'var(--gold)', fontWeight: 700 }}>{formatPts(e.bid)}</span>
                   </div>
                 ))}

@@ -1,6 +1,6 @@
 {
-  "name": "cricket-auction-pro",
-  "description": "Dual-mode cricket tournament manager — live points auction or turn-based fair draft, with a projector display, CSV import, and full backup. Runs entirely in the browser.",
+  "name": "squad-auction-pro",
+  "description": "Dual-mode squad builder for any sport's tournament — live points auction or turn-based fair draft, with a projector display, CSV import, custom rules, and full backup. Runs entirely in the browser.",
   "private": true,
   "version": "1.0.0",
   "type": "module",

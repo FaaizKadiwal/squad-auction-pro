@@ -1,6 +1,6 @@
-# 🏏 Cricket Auction Pro
+# 🏆 Squad Auction Pro
 
-Cricket Auction Pro is a modern **tournament player-acquisition manager** for cricket leagues, built with **React 18, TypeScript and Vite**.
+Squad Auction Pro is a modern **tournament player-acquisition manager** for community sports events — cricket, football or any other team sport — built with **React 18, TypeScript and Vite**.
 It gives organisers a single place to configure a tournament, manage teams and the player pool, and then run either a **live points auction** or a **turn-based draft** — with a full-screen projector display for the audience. Everything runs in the browser with no backend, database or accounts.
 
 ---
@@ -13,8 +13,9 @@ It gives organisers a single place to configure a tournament, manage teams and t
 - 🔨 **Live Auction** – Real-time bid caps, tiered bid increments, SOLD confirmation, unsold/demotion handling, undo bid and undo last sale.
 - 🔄 **Fair Draft** – Seeded captain draw, seeded order shuffle, snake/balanced pick schedule with a fairness table, on-the-clock pick board and a finalized read-only result.
 - 📺 **Live Projector Display** – A second-window viewer that mirrors bidding, sold/unsold overlays, squads and the draft clock via `BroadcastChannel`.
-- 📋 **Squads & Rules** – Roster overview per team with sale correction, plus a dynamic rules page with PDF export.
-- 💾 **Auto-Save & Backup** – Every change persists to `localStorage`; full tournament backup/restore as JSON and draft results export as CSV/JSON.
+- 📋 **Squads** – Roster overview per team with sale correction.
+- 📜 **Your Own Rules** – Type your tournament rules or upload them (`.docx`, `.txt`, `.md`); they appear in the app's theme next to the optional built-in auction/draft rules and download as a formatted PDF.
+- 💾 **Auto-Save & Backup** – Every change persists to `localStorage`; full tournament backup/restore as JSON, and auction or draft results export as CSV/JSON.
 - 🎨 **Responsive Dark UI** – CSS Modules with design tokens, keyboard-accessible dialogs and ARIA-labelled controls.
 
 ---
@@ -35,10 +36,10 @@ It gives organisers a single place to configure a tournament, manage teams and t
 ## 📁 Project Structure
 
 - **src/components** – One folder per UI component (`.tsx` + `.module.css`): ConfigScreen, SetupTab, AuctionTab, DraftTab, SquadsTab, RulesTab, Header, Live viewer screens and shared UI
-- **src/utils** – Pure logic: auction bid math and validation, draft engine, CSV import, export, backup, formatting and image helpers
+- **src/utils** – Pure logic: auction bid math and validation, draft engine, rules text and Word-file reader, CSV import, export, backup, formatting and image helpers
 - **src/hooks** – `useLocalStorage`, `useToast`, `useBroadcast`, `useLiveViewer`, `useFocusTrap`
 - **src/constants** – Business constants, storage keys and the balanced draft grid
-- **src/types** – Domain, draft and live-viewer message types
+- **src/types** – Domain, draft, rules and live-viewer message types
 - **src/context** – Read-only tournament config context
 - **src/styles** – Global design tokens and resets
 - **src/App.tsx** – Root component holding all application state
@@ -66,9 +67,10 @@ Other useful scripts:
 
 1. Complete the setup wizard and choose **Auction** or **Draft** mode.
 2. In the **Setup** tab, add teams and players manually or via CSV import.
-3. Click **Open Live Viewer** in the header and move that window to the projector.
-4. Run the auction from the **Auction** tab, or the draft from the **Draft** tab.
-5. Review rosters in the **Squads** tab and export results or a full backup from the header.
+3. In the **Rules** tab, click **Edit Rules** to type or upload your tournament's rules (optional).
+4. Click **Open Live Viewer** in the header and move that window to the projector.
+5. Run the auction from the **Auction** tab, or the draft from the **Draft** tab.
+6. Review rosters in the **Squads** tab and export the auction results as CSV or JSON from there (draft results export from the finished draft screen); save a full backup from the header.
 
 ---
 

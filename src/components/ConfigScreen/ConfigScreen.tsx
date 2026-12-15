@@ -1,6 +1,6 @@
 import { useState, Fragment } from 'react';
 import type { TournamentConfig, CategoryDefinition, ValidationError, Player } from '@/types';
-import { DEFAULT_CONFIG, getSquadSize, getTotalSlots } from '@/constants/auction';
+import { APP_NAME, DEFAULT_CONFIG, getSquadSize, getTotalSlots } from '@/constants/auction';
 import { validateConfig } from '@/utils/auction';
 import { validateDraftConfig } from '@/utils/draft';
 import { formatPts } from '@/utils/format';
@@ -101,7 +101,7 @@ function Step1({ draft, onChange, errors, lockStructural }: Step1Props) {
               className={styles.input}
               value={draft.tournamentName}
               maxLength={60}
-              placeholder="e.g. Premier Cricket League 2025"
+              placeholder="e.g. Community Premier League 2026"
               onChange={(e) => onChange({ tournamentName: e.target.value })}
             />
           </div>
@@ -587,7 +587,7 @@ export function ConfigScreen({
         <div className={styles.panelHeader}>
           <span className={styles.logo} aria-hidden="true"><Icon name="trophy" size={28} /></span>
           <div className={styles.titleBlock}>
-            <div className={styles.appTitle}>Cricket Auction Pro</div>
+            <div className={styles.appTitle}>{APP_NAME}</div>
             <div className={styles.appSub}>{isEdit ? 'Edit Tournament Settings' : 'Tournament Setup Wizard'}</div>
           </div>
           {isEdit && onCancel && (

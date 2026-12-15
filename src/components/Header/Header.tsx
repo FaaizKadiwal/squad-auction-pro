@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { TabId, SoldPlayer } from '@/types';
-import { getTabs, getMode, getTotalSlots } from '@/constants/auction';
+import { APP_NAME, getTabs, getMode, getTotalSlots } from '@/constants/auction';
 import { formatPts } from '@/utils/format';
 import { getTotalSpent } from '@/utils/auction';
 import { useTournament } from '@/context/TournamentContext';
@@ -45,7 +45,7 @@ export function Header({ activeTab, onTabChange, soldPlayers, onReset, onEditCon
           <span className={styles.logoIcon} aria-hidden="true"><Icon name="trophy" size={24} /></span>
         )}
         <div>
-          <div className={styles.logoText}>{config.tournamentName || 'Cricket Auction'}</div>
+          <div className={styles.logoText}>{config.tournamentName || APP_NAME}</div>
           <div className={styles.logoSub}>Tournament Management System</div>
         </div>
       </div>

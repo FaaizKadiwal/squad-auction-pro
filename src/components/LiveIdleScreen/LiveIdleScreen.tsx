@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { TournamentConfig, Team, SoldPlayer } from '@/types';
 import { getTotalSlots, getMode } from '@/constants/auction';
 import { getTotalSpent } from '@/utils/auction';
+import { Icon } from '@/components/Icon/Icon';
 import styles from './LiveIdleScreen.module.css';
 
 interface LiveIdleScreenProps {
@@ -29,7 +30,7 @@ export function LiveIdleScreen({ config, soldPlayers, teams }: LiveIdleScreenPro
         {config.logoBase64 ? (
           <img src={config.logoBase64} alt={config.tournamentName} className={styles.logo} />
         ) : (
-          <div className={styles.logoFallback} aria-hidden="true">🏏</div>
+          <div className={styles.logoFallback} aria-hidden="true"><Icon name="trophy" size={88} strokeWidth={1.5} /></div>
         )}
       </div>
 

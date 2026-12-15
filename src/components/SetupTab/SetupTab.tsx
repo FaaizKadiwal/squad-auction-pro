@@ -2,7 +2,7 @@ import { useState, useCallback, useId, useMemo, useEffect, useRef } from 'react'
 import type { Team, Player, Category, ValidationError, ToastType } from '@/types';
 import { getCategoryStyle, getCategoryNames, getTotalSlots, getMode } from '@/constants/auction';
 import { validatePlayerForm, countByCategory } from '@/utils/auction';
-import { formatPts } from '@/utils/format';
+import { formatPts, teamLabel } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 import { downloadFile } from '@/utils/export';
 import {
@@ -59,7 +59,7 @@ function TeamCard({ team, index, onChange, hideCaptain = false }: TeamCardProps)
                 className={styles.formInput}
                 value={team.name}
                 maxLength={40}
-                placeholder="e.g. Karachi Kings"
+                placeholder="e.g. Northside Lions"
                 onChange={(e) => onChange(team.id, 'name', e.target.value)}
               />
             </div>
@@ -68,7 +68,7 @@ function TeamCard({ team, index, onChange, hideCaptain = false }: TeamCardProps)
                 type="color"
                 className={styles.colorInput}
                 value={team.color}
-                aria-label={`Colour for ${team.name || `Team ${index + 1}`}`}
+                aria-label={`Colour for ${teamLabel(team)}`}
                 onChange={(e) => onChange(team.id, 'color', e.target.value)}
               />
               <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
@@ -259,7 +259,7 @@ function PlayerForm({ editingPlayer, onAdd, onUpdate, onCancelEdit }: PlayerForm
           value={description}
           maxLength={200}
           rows={2}
-          placeholder="e.g. Explosive opener, 3× tournament MVP"
+          placeholder="e.g. Reliable under pressure, 3× tournament MVP"
           onChange={(e) => setDescription(e.target.value)}
         />
       </div>
@@ -312,11 +312,13 @@ function PlayerForm({ editingPlayer, onAdd, onUpdate, onCancelEdit }: PlayerForm
 interface PlayerTableProps {
   players: Player[];
   editingPlayerId: number | null;
+  /** The player currently being bid on, if any — locked against edits and removal. */
+  stagedPlayerId: number | null;
   onRemove: (id: number) => void;
   onEdit: (player: Player) => void;
 }
 
-function PlayerTable({ players, editingPlayerId, onRemove, onEdit }: PlayerTableProps) {
+function PlayerTable({ players, editingPlayerId, stagedPlayerId, onRemove, onEdit }: PlayerTableProps) {
   const { config } = useTournament();
   const isDraft = getMode(config) === 'draft';
 
@@ -343,6 +345,7 @@ function PlayerTable({ players, editingPlayerId, onRemove, onEdit }: PlayerTable
         {players.map((p) => {
           const { color } = getCategoryStyle(config, p.category);
           const isBeingEdited = p.id === editingPlayerId;
+          const isOnStage = p.id === stagedPlayerId;
           return (
             <tr key={p.id} className={isBeingEdited ? styles.rowEditing : undefined}>
               <td>
@@ -356,6 +359,7 @@ function PlayerTable({ players, editingPlayerId, onRemove, onEdit }: PlayerTable
                   />
                   <div>
                     <div className={styles.playerName}>{p.name}</div>
+                    {isOnStage && <div className={styles.playerRole}>On the auction stage — locked until bidding ends</div>}
                   </div>
                 </div>
               </td>
@@ -372,7 +376,7 @@ function PlayerTable({ players, editingPlayerId, onRemove, onEdit }: PlayerTable
               </td>}
               <td>
                 <div className={styles.actionCell}>
-                  {p.status === 'pending' && (
+                  {p.status === 'pending' && !isOnStage && (
                     <button
                       className={`${styles.editBtn} ${isBeingEdited ? styles.editBtnActive : ''}`}
                       onClick={() => isBeingEdited ? undefined : onEdit(p)}
@@ -383,10 +387,13 @@ function PlayerTable({ players, editingPlayerId, onRemove, onEdit }: PlayerTable
                   <button
                     className={styles.removeBtn}
                     onClick={() => onRemove(p.id)}
-                    disabled={p.status === 'sold'}
-                    title={p.status === 'sold' ? 'Undo the sale in the Auction tab before removing this player' : undefined}
+                    disabled={p.status === 'sold' || isOnStage}
+                    title={p.status === 'sold'
+                      ? 'Undo the sale in the Auction tab before removing this player'
+                      : isOnStage ? 'Finish or cancel the bidding in the Auction tab before removing this player' : undefined}
                     aria-label={p.status === 'sold'
                       ? `${p.name} is sold — undo the sale before removing`
+                      : isOnStage ? `${p.name} is on the auction stage — finish or cancel the bidding before removing`
                       : `Remove ${p.name}`}
                   ><Icon name="x" size={12} /></button>
                 </div>
@@ -407,11 +414,13 @@ interface SetupTabProps {
   players: Player[];
   onPlayersChange: (players: Player[]) => void;
   onToast: (msg: string, type: ToastType) => void;
+  /** Id of the player on the auction stage (null when none, and always in draft mode). */
+  stagedPlayerId: number | null;
 }
 
 type View = 'teams' | 'players';
 
-export function SetupTab({ teams, onTeamsChange, players, onPlayersChange, onToast }: SetupTabProps) {
+export function SetupTab({ teams, onTeamsChange, players, onPlayersChange, onToast, stagedPlayerId }: SetupTabProps) {
   const { config } = useTournament();
   const isDraft = getMode(config) === 'draft';
   const [view, setView] = useState<View>('teams');
@@ -461,10 +470,13 @@ export function SetupTab({ teams, onTeamsChange, players, onPlayersChange, onToa
       // and desync squads/budgets, so block it (the button is also disabled).
       const target = players.find((p) => p.id === id);
       if (target?.status === 'sold') return;
+      // Likewise the player being bid on: removing it would pull the stage out
+      // from under a live bid.
+      if (id === stagedPlayerId) return;
       if (editingPlayer?.id === id) setEditingPlayer(null);
       onPlayersChange(players.filter((p) => p.id !== id));
     },
-    [players, onPlayersChange, editingPlayer]
+    [players, onPlayersChange, editingPlayer, stagedPlayerId]
   );
 
   const handleEditPlayer = useCallback((player: Player) => {
@@ -712,6 +724,7 @@ export function SetupTab({ teams, onTeamsChange, players, onPlayersChange, onToa
             <PlayerTable
               players={filteredPlayers}
               editingPlayerId={editingPlayer?.id ?? null}
+              stagedPlayerId={stagedPlayerId}
               onRemove={handleRemovePlayer}
               onEdit={handleEditPlayer}
             />

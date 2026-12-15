@@ -8,10 +8,16 @@
   display: flex;
   flex-direction: column;
 
-  /* Stadium background image with dark overlay */
+  /* Floodlit arena, drawn in CSS — no artwork, so it suits any sport and costs
+     nothing to load. Layers, top to bottom: the two floodlight banks, the rear
+     light wall, a warm centre flare, a floor glow, then the night-sky base. */
   background:
-    linear-gradient(160deg, rgba(5, 5, 24, 0.70) 0%, rgba(10, 10, 42, 0.65) 35%, rgba(13, 8, 37, 0.70) 70%, rgba(8, 5, 24, 0.75) 100%),
-    url('@/assets/background.png') center / cover no-repeat;
+    radial-gradient(ellipse 34% 30% at 3% 4%, rgba(130, 215, 255, 0.34) 0%, rgba(70, 150, 255, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 34% 30% at 97% 4%, rgba(130, 215, 255, 0.34) 0%, rgba(70, 150, 255, 0.12) 42%, transparent 72%),
+    radial-gradient(ellipse 62% 24% at 50% 16%, rgba(200, 160, 255, 0.17) 0%, rgba(150, 110, 230, 0.06) 50%, transparent 74%),
+    radial-gradient(circle at 57% 44%, rgba(255, 125, 115, 0.15) 0%, rgba(205, 85, 165, 0.07) 20%, transparent 44%),
+    radial-gradient(ellipse 85% 42% at 50% 110%, rgba(0, 175, 145, 0.17) 0%, rgba(0, 120, 140, 0.06) 48%, transparent 72%),
+    linear-gradient(170deg, #060920 0%, #10103a 36%, #170d36 66%, #070818 100%);
   color: var(--text);
   font-family: var(--font-body);
 }
@@ -176,7 +182,8 @@
 }
 
 .waitingIcon {
-  font-size: 72px;
+  color: var(--accent);
+  filter: drop-shadow(0 0 18px rgba(0, 212, 255, 0.35));
   animation: waitBounce 2s ease-in-out infinite;
 }
 

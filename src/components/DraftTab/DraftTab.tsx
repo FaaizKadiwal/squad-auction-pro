@@ -10,7 +10,7 @@ import {
 } from '@/utils/draft';
 import { teamLabel, teamNameById } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
-import { buildDraftCsv, buildDraftJson, downloadFile } from '@/utils/export';
+import { buildDraftCsv, buildDraftJson, downloadFile, fileBase } from '@/utils/export';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
@@ -339,7 +339,7 @@ function FinalizedScreen({ teams, soldPlayers, draftState }: DraftTabProps) {
 
   const doExport = (fmt: 'csv' | 'json') => {
     const input = { config, teams, soldPlayers, draftState, generatedAt: new Date().toISOString() };
-    const base = (config.tournamentName || 'draft').replace(/[^\w-]+/g, '_') || 'draft';
+    const base = fileBase(config.tournamentName, 'draft');
     if (fmt === 'csv') downloadFile(`${base}_draft.csv`, buildDraftCsv(input), 'text/csv;charset=utf-8');
     else downloadFile(`${base}_draft.json`, buildDraftJson(input), 'application/json');
   };

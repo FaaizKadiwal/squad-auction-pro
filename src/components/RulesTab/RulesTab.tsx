@@ -1,245 +1,142 @@
-import { useState } from 'react';
-import { getTotalSlots, describeBidTiers, getMode } from '@/constants/auction';
-import { getRoundSchedule, canUseBalancedGrid } from '@/utils/draft';
+import { useMemo, useState } from 'react';
+import type { ToastType } from '@/types';
+import type { RuleSection, RulesDoc } from '@/types/rules';
+import { getMode } from '@/constants/auction';
+import { getBuiltInRules, parseRulesText } from '@/utils/rules';
 import { useTournament } from '@/context/TournamentContext';
 import { formatPts } from '@/utils/format';
-import { Icon, type IconName } from '@/components/Icon/Icon';
+import { fileBase } from '@/utils/export';
+import { Icon } from '@/components/Icon/Icon';
+import { RulesEditor } from './RulesEditor';
 import styles from './RulesTab.module.css';
 
-interface RuleItem {
-  text: string;
-  hl?: boolean;
+// ─── Themed rule list ─────────────────────────────────────────────────────────
+
+function RuleSections({ sections }: { sections: RuleSection[] }) {
+  return (
+    <>
+      {sections.map((section, si) => (
+        <section key={si} className={styles.section} aria-label={section.title}>
+          <h2 className={`${styles.sectionTitle} ${section.hl ? styles.sectionTitleHL : ''}`}>
+            <Icon name={section.icon ?? 'list'} size={16} style={{ marginRight: 8, flexShrink: 0 }} />
+            {section.title}
+          </h2>
+          <ol className={styles.ruleList}>
+            {section.items.map((item, ii) => (
+              <li key={ii} className={`${styles.ruleItem} ${item.hl ? styles.ruleItemHL : ''}`}>
+                <span className={`${styles.ruleNum} ${item.hl ? styles.ruleNumHL : ''}`}>{ii + 1}.</span>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </>
+  );
 }
 
-interface RuleSection {
-  title: string;
-  icon: IconName;
-  hl?: boolean;
-  items: RuleItem[];
+// ─── RulesTab ─────────────────────────────────────────────────────────────────
+
+interface RulesTabProps {
+  /** The organiser's own rules + whether the built-in ones are shown. Owned and persisted by App. */
+  rules: RulesDoc;
+  onRulesChange: (doc: RulesDoc) => void;
+  onToast: (msg: string, type: ToastType) => void;
 }
 
-export function RulesTab() {
+export function RulesTab({ rules, onRulesChange, onToast }: RulesTabProps) {
   const { config, squadSize } = useTournament();
-  const totalSlots = getTotalSlots(config);
   const isDraft = getMode(config) === 'draft';
+  const formatLabel = isDraft ? 'draft' : 'auction';
+  const [editing, setEditing] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
+  const builtInAll = useMemo(() => getBuiltInRules(config), [config]);
+  const own        = useMemo(() => parseRulesText(rules.text), [rules.text]);
+  const builtIn    = useMemo(() => (rules.showBuiltIn ? builtInAll : []), [rules.showBuiltIn, builtInAll]);
+  const sections   = useMemo(() => [...own, ...builtIn], [own, builtIn]);
+  const hasOwn     = own.length > 0;
+  /** Shown between the organiser's rules and the generated ones — on the page and in the PDF. */
+  const groupLabel = hasOwn && builtIn.length > 0
+    ? `${isDraft ? 'Draft' : 'Auction'} format — generated from the tournament settings`
+    : null;
+
   const handleDownload = async () => {
-    if (downloading) return;
+    if (downloading || sections.length === 0) return;
     setDownloading(true);
     try {
       const subtitle = [
-        `${config.tournamentName}`,
         isDraft
           ? `${config.totalTeams} teams · ${squadSize} draft rounds · ${config.playersPerTeam} players per squad (incl. captain)`
           : `${config.totalTeams} teams · ${formatPts(config.budget)} pts budget per team · ${config.playersPerTeam} players per squad (incl. captain)`,
         isDraft ? 'All captains must acknowledge these rules before the draft begins.' : 'All captains must acknowledge these rules before bidding begins.',
       ].join('\n');
-      const filename = `${config.tournamentName} - ${isDraft ? 'Draft' : 'Auction'} Rules.pdf`;
+      const filename = `${fileBase(config.tournamentName, 'tournament')}_${formatLabel}_rules.pdf`;
       // Lazy-load the PDF generator (jsPDF + its deps) only on demand so it
       // stays out of the initial bundle that loads on the projector.
       const { downloadRulesPdf } = await import('@/utils/pdf');
-      downloadRulesPdf(config.tournamentName, subtitle, sections, filename, `OFFICIAL ${isDraft ? 'DRAFT' : 'AUCTION'} RULES`);
+      const pdfSections = groupLabel
+        ? [...own, { ...builtIn[0], groupLabel }, ...builtIn.slice(1)]
+        : sections;
+      const { lossy } = downloadRulesPdf(config.tournamentName, subtitle, pdfSections, filename, `OFFICIAL ${isDraft ? 'DRAFT' : 'AUCTION'} RULES`);
+      if (lossy) {
+        onToast('Some characters could not be drawn in the PDF and appear as "?" — it supports Latin-script text only.', 'warn');
+      }
+    } catch (err) {
+      console.error('Rules PDF failed:', err);
+      onToast('The PDF could not be created. Please try again.', 'warn');
     } finally {
       setDownloading(false);
     }
   };
 
-  const catLimitLines = config.categories.map((cat) => {
-    const parts: string[] = [];
-    if (cat.min > 0) parts.push(`minimum ${cat.min}`);
-    if (cat.max > 0) parts.push(`maximum ${cat.max}`);
-    const limit = parts.length > 0 ? parts.join(', ') + ' players per team' : 'no per-team limit';
-    return `${cat.name.toUpperCase()}: ${limit}.`;
-  });
+  const body = (
+    <>
+      {sections.length === 0 && (
+        <div className={styles.emptyNote} role="status">
+          <Icon name="list" size={18} />
+          <span>
+            No rules to show yet. {editing ? 'Write' : 'Add'} your own rules, or turn the built-in {formatLabel} rules back on.
+          </span>
+        </div>
+      )}
 
-  const auctionSections: RuleSection[] = [
-    {
-      title: 'Tournament Overview',
-      icon: 'building' as IconName,
-      items: [
-        { text: `${config.totalTeams} teams participate. Each team is managed by a Captain who bids on behalf of their side.` },
-        { text: `Each team must consist of exactly ${config.playersPerTeam} players — 1 Captain (pre-assigned) + ${squadSize} auction picks.` },
-        { text: `Total auction slots: ${totalSlots} (${config.totalTeams} teams × ${squadSize} picks each).` },
-        { text: 'Every player in the pool must be declared sold before results are finalised.' },
-      ],
-    },
-    {
-      title: 'Points Budget',
-      icon: 'coins' as IconName,
-      items: [
-        { text: `Each team receives a fixed budget of ${formatPts(config.budget)} Points to spend across all ${squadSize} auction picks.` },
-        { text: 'Unused points do not carry over. Budget is strictly per-team and non-transferable.' },
-        { text: `A captain must utilize their budget efficiently such that a ${config.playersPerTeam} player squad is formed.` },
-      ],
-    },
-    {
-      title: 'Category Composition',
-      icon: 'layers' as IconName,
-      items: [
-        { text: `Players are categorised individually as they are added to the pool — ${config.categories.map((c) => c.name).join(', ')}.` },
-        ...catLimitLines.map((t) => ({ text: t })),
-        { text: 'The auctioneer can filter the pool by category to run category-by-category auction rounds.' },
-      ],
-    },
-    {
-      title: 'Bidding Procedure',
-      icon: 'gavel' as IconName,
-      items: [
-        { text: 'The Auctioneer announces the player and their base price. Bidding opens immediately at that price.' },
-        { text: 'A captain may pick a player at the base price. This is known as the "base pick".' },
-        { text: 'After the base pick, captains raise bids using a single increment that scales with the current bid:' },
-        ...describeBidTiers().map((line) => ({ text: `${line} per bid.`, hl: true })),
-        { text: "The highest active bidder when the Auctioneer calls 'SOLD' wins the player at that final price." },
-        { text: 'If no bids are placed, the player is declared UNSOLD and may re-enter a Flash Round.' },
-      ],
-    },
-    {
-      title: 'Bidding Cap Rule',
-      icon: 'lock' as IconName,
-      hl: true,
-      items: [
-        {
-          text: `DEFINITION: Every captain must always retain enough points to cover their remaining squad slots at the minimum price. The minimum reserve per slot is ${config.minBidReserve} pts.`,
-          hl: true,
-        },
-        {
-          text: `FORMULA: Maximum Bid = Remaining Budget − (Slots Still to Fill After This Pick × ${config.minBidReserve} pts).`,
-          hl: true,
-        },
-        {
-          text: config.minBidReserve > 0
-            ? `EXAMPLE: A captain has ${formatPts(config.minBidReserve * 6)} pts left and 3 more picks needed. After this player, 2 slots remain. Reserve = 2 × ${config.minBidReserve} = ${formatPts(config.minBidReserve * 2)} pts. Bid cap = ${formatPts(config.minBidReserve * 6)} − ${formatPts(config.minBidReserve * 2)} = ${formatPts(config.minBidReserve * 4)} pts.`
-            : 'No minimum reserve is configured — captains may spend their full remaining budget at any time.',
-          hl: true,
-        },
-        {
-          text: 'ENFORCEMENT: The system automatically blocks any bid exceeding the cap in real time.',
-          hl: true,
-        },
-        { text: 'LAST PICK EXCEPTION: A captain on their final pick may spend their entire remaining budget — no reserve is required.' },
-        { text: "PURPOSE: Prevents a captain from 'going all in' and being unable to complete their roster, which would structurally disadvantage their team." },
-      ],
-    },
-    {
-      title: 'Bid Validity',
-      icon: 'scale' as IconName,
-      items: [
-        { text: `A bid is invalid if the team's squad is already full (${squadSize} auction picks reached).` },
-        { text: 'A bid is invalid if the team has reached the maximum category quota for that player tier.' },
-        { text: 'Once declared aloud, a bid cannot be retracted or revised. All bids are binding and final.' },
-      ],
-    },
-    {
-      title: 'Auction Order & Format',
-      icon: 'trophy' as IconName,
-      items: [
-        { text: 'The auctioneer may sequence players in any order, or run category-by-category rounds.' },
-        { text: "The auctioneer determines the 'Right of First Nomination' within each category." },
-        { text: 'After all players are processed, unsold players may re-enter a Flash Round at a reduced price.' },
-      ],
-    },
-    {
-      title: 'Dispute Resolution',
-      icon: 'alert-circle' as IconName,
-      items: [
-        { text: "The Tournament Referee's ruling on all matters is final and binding." },
-        { text: "Disputes must be raised immediately — before the next player's bidding commences." },
-        { text: 'Collusion between captains to suppress prices artificially will result in disqualification.' },
-        { text: 'Technical glitches during an active bid trigger a full re-auction of that player.' },
-      ],
-    },
-    {
-      title: 'Squad Lock & Post-Auction',
-      icon: 'shield-check' as IconName,
-      items: [
-        { text: `A team's squad is locked once all ${squadSize} picks are made and the full player pool is auctioned.` },
-        { text: 'Teams must participate with a complete and valid squad.' },
-        { text: 'The list of players in a team cannot be changed after the auction concludes as it will be the final squad list.' },
-        { text: 'No trades, swaps, or transfers between teams are permitted after the auction concludes.' },
-      ],
-    },
-  ];
+      <RuleSections sections={own} />
 
-  // ── Draft rules (used when config.mode === 'draft') ──────────────────────────
-  const scheduleText = getRoundSchedule(config).map((c, i) => `R${i + 1} ${c}`).join(', ');
-  const draftCatLines = config.categories
-    .filter((c) => c.draftCount > 0)
-    .map((c) => `${c.name.toUpperCase()}: each team drafts ${c.draftCount} (${config.totalTeams * c.draftCount} needed in the pool).`);
-  const usingGrid = canUseBalancedGrid(config);
+      {groupLabel && (
+        <div className={styles.groupDivider} role="separator">
+          <span>{groupLabel}</span>
+        </div>
+      )}
 
-  const draftSections: RuleSection[] = [
-    {
-      title: 'Tournament Overview',
-      icon: 'building' as IconName,
-      items: [
-        { text: `${config.totalTeams} teams take part. Each team is led by a Captain and drafts players in turns — there is no bidding or budget.` },
-        { text: `Each squad has exactly ${config.playersPerTeam} players: 1 Captain (pre-assigned) + ${squadSize} drafted picks.` },
-        { text: `The draft runs for ${squadSize} rounds — ${totalSlots} picks in total (${config.totalTeams} teams × ${squadSize}).` },
-      ],
-    },
-    {
-      title: 'Draft Order',
-      icon: 'refresh' as IconName,
-      items: [
-        { text: 'Before the draft, teams are randomly shuffled into a base pick order (slots S1 onward) using a recorded seed, so the draw is fair and can be re-verified.', hl: true },
-        { text: 'Once confirmed, the base order is locked for the whole draft.' },
-      ],
-    },
-    {
-      title: 'Round Structure',
-      icon: 'layers' as IconName,
-      items: [
-        { text: `Each round draws from a single category. Schedule: ${scheduleText}.` },
-        ...draftCatLines.map((text) => ({ text })),
-      ],
-    },
-    {
-      title: 'Pick Order & Fairness',
-      icon: (usingGrid ? 'shield-check' : 'scale') as IconName,
-      hl: true,
-      items: usingGrid
-        ? [
-            { text: 'This draft uses the Balanced Custom Grid — a mathematically optimal schedule.', hl: true },
-            { text: "Every team's picks are balanced so no slot is systematically advantaged: within each category and overall, the pick-position totals are as equal as the maths allows." },
-          ]
-        : [
-            { text: 'This draft uses a snake order — the pick order reverses every round (first-to-last, then last-to-first), so the team picking last in one round picks first in the next.', hl: true },
-          ],
-    },
-    {
-      title: 'Making a Pick',
-      icon: 'gavel' as IconName,
-      items: [
-        { text: "On each pick, only undrafted players of the current round's category may be selected." },
-        { text: 'The operator selects a player for the team on the clock and confirms; the pick is recorded and the clock advances to the next team.' },
-        { text: 'The most recent pick can be undone. A pick can also be reassigned to the correct team from the Squads tab if a mistake is spotted later.' },
-      ],
-    },
-    {
-      title: 'Finalisation',
-      icon: 'check-circle' as IconName,
-      items: [
-        { text: `The draft is complete once all ${totalSlots} picks are made; final squads appear on the Squads tab.` },
-        { text: 'Results can be exported as CSV or JSON. No trades, swaps, or transfers are permitted after the draft concludes.' },
-      ],
-    },
-  ];
-
-  const sections = isDraft ? draftSections : auctionSections;
+      <RuleSections sections={builtIn} />
+    </>
+  );
 
   return (
-    <main className={styles.page} aria-label={isDraft ? 'Official draft rules' : 'Official auction rules'}>
+    <main
+      className={`${styles.page} ${editing ? styles.pageEditing : ''}`}
+      aria-label={isDraft ? 'Official draft rules' : 'Official auction rules'}
+    >
       <div className={styles.pageHeader}>
         <h1 className={styles.pageTitle}>Official {isDraft ? 'Draft' : 'Auction'} Rules</h1>
-        <button
-          className={styles.downloadBtn}
-          onClick={handleDownload}
-          disabled={downloading}
-          aria-label="Download rules as PDF"
-        >
-          {downloading ? 'Generating...' : <><Icon name="arrow-down" size={14} /> Download PDF</>}
-        </button>
+        <div className={styles.headerActions}>
+          <button
+            className={styles.editBtn}
+            onClick={() => setEditing((v) => !v)}
+            aria-pressed={editing}
+          >
+            {editing ? <><Icon name="check" size={14} /> Done</> : <><Icon name="pencil" size={14} /> Edit Rules</>}
+          </button>
+          <button
+            className={styles.downloadBtn}
+            onClick={handleDownload}
+            disabled={downloading || sections.length === 0}
+            aria-label="Download rules as PDF"
+          >
+            {downloading ? 'Generating...' : <><Icon name="download" size={14} /> Download PDF</>}
+          </button>
+        </div>
       </div>
 
       <p className={styles.pageSubtitle}>
@@ -252,27 +149,38 @@ export function RulesTab() {
         All captains must acknowledge these rules before {isDraft ? 'the draft begins' : 'bidding begins'}.
       </p>
 
-      {sections.map((section, si) => (
-        <section key={si} className={styles.section} aria-label={section.title}>
-          <h2 className={`${styles.sectionTitle} ${section.hl ? styles.sectionTitleHL : ''}`}>
-            <Icon name={section.icon} size={16} style={{ marginRight: 8, flexShrink: 0 }} />
-            {section.title}
-          </h2>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {section.items.map((item, ii) => (
-              <li
-                key={ii}
-                className={`${styles.ruleItem} ${item.hl ? styles.ruleItemHL : ''}`}
-              >
-                <span className={`${styles.ruleNum} ${item.hl ? styles.ruleNumHL : ''}`}>
-                  {ii + 1}.
-                </span>
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+      {editing ? (
+        <div className={styles.editLayout}>
+          <RulesEditor
+            rules={rules}
+            onRulesChange={onRulesChange}
+            builtIn={builtInAll}
+            formatLabel={formatLabel}
+            onToast={onToast}
+            onDone={() => setEditing(false)}
+          />
+          <div className={styles.preview} aria-label="Preview">
+            <div className={styles.previewLabel}>Preview — the page and the PDF will read like this</div>
+            {body}
+          </div>
+        </div>
+      ) : (
+        <>
+          {!hasOwn && (
+            <div className={styles.ownPrompt}>
+              <span className={styles.ownPromptText}>
+                {rules.showBuiltIn
+                  ? <>These {formatLabel} rules are generated from your tournament settings. Add your tournament&rsquo;s own rules alongside them — write them here or upload a document.</>
+                  : <>Write your tournament&rsquo;s rules here, or upload a document.</>}
+              </span>
+              <button className={styles.ownPromptBtn} onClick={() => setEditing(true)}>
+                <Icon name="plus" size={13} /> Add your own rules
+              </button>
+            </div>
+          )}
+          {body}
+        </>
+      )}
     </main>
   );
 }

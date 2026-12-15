@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState, memo } from 'react';
-import type { Team, SoldPlayer, BidValidationResult } from '@/types';
-import { getCategoryStyle, getMode } from '@/constants/auction';
-import { getSquad, getSpent, getCategoryNeeds } from '@/utils/auction';
+import type { Team, Player, SoldPlayer, BidValidationResult } from '@/types';
+import { getCategoryStyle, getMode, getTotalSlots } from '@/constants/auction';
+import { getSquad, getSpent, getCategoryNeeds, getTotalSpent } from '@/utils/auction';
+import { buildAuctionCsv, buildAuctionJson, downloadFile, fileBase } from '@/utils/export';
 import { formatPts, teamLabel, teamNameById } from '@/utils/format';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
@@ -178,16 +179,31 @@ const TeamSquadCard = memo(function TeamSquadCard({ team, soldPlayers, onEditPla
 
 interface SquadsTabProps {
   teams: Team[];
+  /** The whole pool — the results export also lists the players nobody bought. */
+  players: Player[];
   soldPlayers: SoldPlayer[];
   onEditSale: (playerId: number, newTeamId: number, newFinalPrice: number) => BidValidationResult;
   onReturnToPool: (playerId: number) => void;
   onToast: (msg: string, type: 'ok' | 'warn') => void;
 }
 
-export function SquadsTab({ teams, soldPlayers, onEditSale, onReturnToPool, onToast }: SquadsTabProps) {
+export function SquadsTab({ teams, players, soldPlayers, onEditSale, onReturnToPool, onToast }: SquadsTabProps) {
   const { config } = useTournament();
   const isDraft = getMode(config) === 'draft';
   const [editingSale, setEditingSale] = useState<SoldPlayer | null>(null);
+
+  const hasSales   = soldPlayers.length > 0;
+  const totalSlots = getTotalSlots(config);
+  const totalSpent = useMemo(() => getTotalSpent(soldPlayers), [soldPlayers]);
+
+  // Auction results (the draft has its own export on its finalized screen).
+  const handleExport = useCallback((fmt: 'csv' | 'json') => {
+    const input = { config, teams, players, soldPlayers, generatedAt: new Date().toISOString() };
+    const base = fileBase(config.tournamentName, 'auction');
+    if (fmt === 'csv') downloadFile(`${base}_results.csv`, buildAuctionCsv(input), 'text/csv;charset=utf-8');
+    else downloadFile(`${base}_results.json`, buildAuctionJson(input), 'application/json');
+    onToast(`Results exported (${fmt.toUpperCase()}).`, 'ok');
+  }, [config, teams, players, soldPlayers, onToast]);
 
   const handleEditPlayer = useCallback((sold: SoldPlayer) => setEditingSale(sold), []);
 
@@ -219,6 +235,42 @@ export function SquadsTab({ teams, soldPlayers, onEditSale, onReturnToPool, onTo
       <p className={styles.pageSubtitle}>
         Complete roster{isDraft ? '' : ' and budget'} overview for all {config.totalTeams} teams
       </p>
+
+      {!isDraft && (
+        <div className={styles.exportBar} role="group" aria-label="Export auction results">
+          <div className={styles.exportInfo}>
+            <span className={styles.exportTitle}>Auction results</span>
+            <span className={styles.exportHint}>
+              {hasSales ? (
+                <>
+                  <strong>{soldPlayers.length}</strong> of {totalSlots} players sold
+                  <span className={styles.exportDot} aria-hidden="true">·</span>
+                  <strong>{formatPts(totalSpent)}</strong> pts spent
+                </>
+              ) : 'Nothing sold yet — the export unlocks with the first sale.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={styles.exportBtnQuiet}
+            onClick={() => handleExport('json')}
+            disabled={!hasSales}
+            aria-label="Export auction results as JSON"
+          >
+            <Icon name="download" size={13} /> Export JSON
+          </button>
+          <button
+            type="button"
+            className={styles.exportBtn}
+            onClick={() => handleExport('csv')}
+            disabled={!hasSales}
+            aria-label="Export auction results as CSV"
+          >
+            <Icon name="download" size={13} /> Export CSV
+          </button>
+        </div>
+      )}
+
       <div className={styles.grid}>
         {teams.map((team) => (
           <TeamSquadCard key={team.id} team={team} soldPlayers={soldPlayers} onEditPlayer={handleEditPlayer} />

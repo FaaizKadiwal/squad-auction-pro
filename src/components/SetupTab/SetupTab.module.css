@@ -304,7 +304,8 @@
   font-size: 11px; font-weight: 600; cursor: pointer;
   transition: background 0.15s;
 }
-.removeBtn:hover { background: var(--danger-hover); }
+.removeBtn:hover:not(:disabled) { background: var(--danger-hover); }
+.removeBtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .cancelBtn {
   width: 100%;

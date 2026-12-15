@@ -1,6 +1,7 @@
 import type {
-  Category, SoldPlayer, BidCapResult, BidValidationResult, CategoryNeed, ValidationError, TournamentConfig,
+  Category, Player, Team, SoldPlayer, BidCapResult, BidValidationResult, CategoryNeed, ValidationError, TournamentConfig,
 } from '@/types';
+import type { AuctionStage, BiddingPayload } from '@/types/live';
 import { getSquadSize } from '@/constants/auction';
 
 // ─── Squad Queries (pure, no config needed) ───────────────────────────────────
@@ -109,6 +110,30 @@ export function validateBid(
   }
 
   return { valid: true };
+}
+
+// ─── Auction Stage ────────────────────────────────────────────────────────────
+
+/**
+ * The player a persisted stage refers to — or null when the stage no longer
+ * fits the tournament (the player was removed or is no longer pending, or the
+ * leading team is gone), in which case the caller should drop the stage.
+ */
+export function getStagePlayer(
+  stage: AuctionStage | null,
+  players: Player[],
+  teams: Team[],
+): Player | null {
+  if (!stage) return null;
+  const player = players.find((p) => p.id === stage.playerId);
+  if (!player || player.status !== 'pending') return null;
+  if (stage.leadingTeamId !== null && !teams.some((t) => t.id === stage.leadingTeamId)) return null;
+  return player;
+}
+
+/** The projector payload for a stage — the single mapping used to (re)announce it. */
+export function toBiddingPayload(stage: AuctionStage, player: Player): BiddingPayload {
+  return { player, currentBid: stage.currentBid, leadingTeamId: stage.leadingTeamId, log: stage.log };
 }
 
 // ─── Category Minimums ────────────────────────────────────────────────────────

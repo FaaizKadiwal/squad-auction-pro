@@ -9,6 +9,7 @@ import {
 import { teamLabel } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { Icon } from '@/components/Icon/Icon';
 import styles from './LiveDraftScreen.module.css';
 
 interface LiveDraftScreenProps {
@@ -29,7 +30,7 @@ export function LiveDraftScreen({ draftState, teams, players, soldPlayers, confi
   if (pickCtx.complete) {
     return (
       <div className={styles.complete}>
-        <div className={styles.completeIcon} aria-hidden="true">🏆</div>
+        <div className={styles.completeIcon} aria-hidden="true"><Icon name="trophy" size={96} strokeWidth={1.5} /></div>
         <h1 className={styles.completeTitle}>DRAFT COMPLETE</h1>
         <p className={styles.completeSub}>{config.tournamentName}</p>
       </div>

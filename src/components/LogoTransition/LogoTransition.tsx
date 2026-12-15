@@ -1,4 +1,5 @@
 import type { TournamentConfig } from '@/types';
+import { Icon } from '@/components/Icon/Icon';
 import styles from './LogoTransition.module.css';
 
 interface LogoTransitionProps {
@@ -14,7 +15,7 @@ export function LogoTransition({ config }: LogoTransitionProps) {
         {config.logoBase64 ? (
           <img src={config.logoBase64} alt={config.tournamentName} className={styles.logo} />
         ) : (
-          <div className={styles.logoFallback}>🏏</div>
+          <div className={styles.logoFallback}><Icon name="trophy" size={70} strokeWidth={1.5} /></div>
         )}
       </div>
       <div className={styles.dots}>

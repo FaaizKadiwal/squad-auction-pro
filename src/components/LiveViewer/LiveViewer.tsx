@@ -10,6 +10,7 @@ import { LiveUnsoldOverlay } from '@/components/LiveUnsoldOverlay/LiveUnsoldOver
 import { LiveSquadView } from '@/components/LiveSquadView/LiveSquadView';
 import { LiveDraftScreen } from '@/components/LiveDraftScreen/LiveDraftScreen';
 import { LogoTransition } from '@/components/LogoTransition/LogoTransition';
+import { Icon } from '@/components/Icon/Icon';
 import styles from './LiveViewer.module.css';
 
 // ─── Display phase includes LOGO_TRANSITION on top of data phases ───────────
@@ -27,7 +28,7 @@ const UNSOLD_DISPLAY = 5000;
 function WaitingScreen() {
   return (
     <div className={styles.waiting}>
-      <div className={styles.waitingIcon} aria-hidden="true">🏏</div>
+      <div className={styles.waitingIcon} aria-hidden="true"><Icon name="trophy" size={72} strokeWidth={1.5} /></div>
       <h1 className={styles.waitingTitle}>Waiting to Start</h1>
       <p className={styles.waitingSubtitle}>
         The event has not started yet. This screen will update automatically.

@@ -95,7 +95,8 @@ export const BidTeamPanel = memo(function BidTeamPanel({
         {(() => {
           const nextBid  = currentBid + activeInc;
           const overCap  = nextBid > cap;
-          const disabled = isBlocked || overCap;
+          // The leader can't raise against itself — only a rival bid moves the price.
+          const disabled = isBlocked || overCap || isLeading;
           return (
             <button
               className={styles.incBtn}
