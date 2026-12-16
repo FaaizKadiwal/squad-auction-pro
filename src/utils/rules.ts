@@ -1,7 +1,7 @@
 import type { TournamentConfig } from '@/types';
 import type { RuleItem, RuleSection, RulesDoc } from '@/types/rules';
 import { describeBidTiers, getMode, getSquadSize, getTotalSlots } from '@/constants/auction';
-import { canUseBalancedGrid, getRoundSchedule } from '@/utils/draft';
+import { canUseBalancedGrid, getOpenRounds, getRoundSchedule } from '@/utils/draft';
 import { formatPts } from '@/utils/format';
 
 // ─── Defaults & limits ────────────────────────────────────────────────────────
@@ -253,10 +253,14 @@ function draftRules(config: TournamentConfig): RuleSection[] {
   const totalSlots   = getTotalSlots(config);
   const scheduleText = getRoundSchedule(config).map((c, i) => `R${i + 1} ${c}`).join(', ');
   const usingGrid    = canUseBalancedGrid(config);
+  const openRounds   = getOpenRounds(config);
+  const openText     = openRounds === squadSize
+    ? 'Every round is open'
+    : openRounds === 1 ? 'The last round is open' : `The last ${openRounds} rounds are open`;
 
   const catLines: RuleItem[] = config.categories
     .filter((c) => c.draftCount > 0)
-    .map((c) => ({ text: `${c.name.toUpperCase()}: each team drafts ${c.draftCount} (${config.totalTeams * c.draftCount} needed in the pool).` }));
+    .map((c) => ({ text: `${c.name.toUpperCase()}: each team drafts ${openRounds > 0 ? 'at least ' : ''}${c.draftCount} (${config.totalTeams * c.draftCount} needed in the pool).` }));
 
   return [
     {
@@ -280,7 +284,12 @@ function draftRules(config: TournamentConfig): RuleSection[] {
       title: 'Round Structure',
       icon: 'layers',
       items: [
-        { text: `Each round draws from a single category. Schedule: ${scheduleText}.` },
+        ...(openRounds === 0
+          ? [{ text: `Each round draws from a single category. Schedule: ${scheduleText}.` }]
+          : [
+              { text: `Schedule: ${scheduleText}.` },
+              { text: `${openText}: the team on the clock may pick any player still in the pool, whatever the category.`, hl: true },
+            ]),
         ...catLines,
       ],
     },
@@ -295,13 +304,17 @@ function draftRules(config: TournamentConfig): RuleSection[] {
           ]
         : [
             { text: 'This draft uses a snake order — the pick order reverses every round (first-to-last, then last-to-first), so the team picking last in one round picks first in the next.', hl: true },
+            ...(openRounds > 0 ? [{
+              text: `The open ${openRounds === 1 ? 'round has its' : 'rounds have their'} own order, drawn by lot together with the base order from the same recorded seed${openRounds === 1 ? '' : ', and snake from there'}. Every team has the same chance of choosing first from the players left over.`,
+              hl: true,
+            }] : []),
           ],
     },
     {
       title: 'Making a Pick',
       icon: 'gavel',
       items: [
-        { text: "On each pick, only undrafted players of the current round's category may be selected." },
+        { text: `On each pick, only undrafted players of the current round's category may be selected${openRounds > 0 ? ' — in an open round, any undrafted player' : ''}.` },
         { text: 'The operator selects a player for the team on the clock and confirms; the pick is recorded and the clock advances to the next team.' },
         { text: 'A mistaken pick is corrected by undoing picks back to it, most recent first, and picking again. Picks cannot be moved between teams afterwards, because each one belongs to a fixed slot in the schedule.' },
       ],

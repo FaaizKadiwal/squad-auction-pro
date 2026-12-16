@@ -33,8 +33,8 @@ const FLUID_AVATAR: React.CSSProperties = {
 /** Full-screen "on the clock" draft board for the projector (Event Mode, spec §2.20). */
 export function LiveDraftScreen({ draftState, teams, players, soldPlayers, config }: LiveDraftScreenProps) {
   const schedule = useMemo(() => getRoundSchedule(config), [config]);
-  const pickOrder = useMemo(() => generatePickOrder(config, draftState.baseOrder), [config, draftState.baseOrder]);
-  const pickCtx = getPickContext(config, draftState.baseOrder, soldPlayers.length);
+  const pickOrder = useMemo(() => generatePickOrder(config, draftState), [config, draftState]);
+  const pickCtx = getPickContext(config, draftState, soldPlayers.length);
   const onClock = teams.find((t) => t.id === pickCtx.onClockTeamId) ?? null;
 
   // ── A new pick takes the screen: exactly one more player than a moment ago.

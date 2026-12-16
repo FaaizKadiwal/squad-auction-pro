@@ -6,6 +6,8 @@ import {
   createRemoteSession, withTeamKeys, buildCaptainLink, parseCaptainLink,
   buildSnapshot, validateRemotePick, getCaptainView,
 } from '@/utils/remote';
+import { OPEN_ROUND } from '@/constants/draft';
+import { getOpenRoundOrder } from '@/utils/draft';
 
 // 2 teams, 2 rounds (Gold then Silver). Snake order from [1, 2]: picks go 1, 2, 2, 1.
 const config: TournamentConfig = {
@@ -109,6 +111,21 @@ describe('validateRemotePick', () => {
     expect(ask(2, 1, 2, state)).toEqual({ ok: false, error: 'That player is no longer available.' });
     expect(ask(2, 99, 2, state)).toEqual({ ok: false, error: 'That player is no longer available.' });
     expect(ask(2, 4, 2, state)).toEqual({ ok: false, error: 'This round picks from Gold.' });
+  });
+
+  it('accepts any pending player in an open round, and shows the captain all of them', () => {
+    const open: TournamentConfig = { ...config, categories: config.categories.map((c, i) => ({ ...c, draftCount: i === 0 ? 1 : 0 })) };
+    const { players, sold } = after([[1, 1], [2, 2]]); // round 2 is open, in its drawn order
+    const [first, second] = getOpenRoundOrder(drafting);
+    const pick = (playerId: number, teamId = first) =>
+      validateRemotePick({ teamId, key: session.keys[teamId], playerId, pickNumber: 3 }, session, open, teams, players, sold, drafting);
+    expect(pick(3)).toMatchObject({ ok: true, player: { category: 'Gold' } });
+    expect(pick(4)).toMatchObject({ ok: true, player: { category: 'Silver' } });
+    expect(pick(1)).toMatchObject({ ok: false });
+    expect(pick(3, second)).toEqual({ ok: false, error: 'It is not your turn.' });
+    const v = getCaptainView(buildSnapshot(1, open, teams, players, sold, drafting), first);
+    expect(v).toMatchObject({ myTurn: true, browseCategory: OPEN_ROUND });
+    expect(v.available.map((p) => p.id)).toEqual([3, 4, 5, 6]);
   });
 
   it('refuses once every pick is made', () => {

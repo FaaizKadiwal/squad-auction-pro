@@ -1,3 +1,15 @@
+import type { Category } from '@/types';
+
+/**
+ * What an **open round** draws from: any tier. It stands in the round schedule
+ * where a category name would, so it doubles as the label on screen, and no
+ * tier may be given this name (`validateDraftConfig`).
+ */
+export const OPEN_ROUND: Category = 'Any tier';
+
+/** The open round's colours — the app accent, so it never reads as one of the tiers. */
+export const OPEN_ROUND_STYLE = { color: '#00d4ff', bg: '#06222a' } as const;
+
 /**
  * The Balanced Custom Grid — a fixed, mathematically-proven fair pick-order table
  * for a **6-team, 7-round draft grouped 2-3-2** (two 2-round "even" categories

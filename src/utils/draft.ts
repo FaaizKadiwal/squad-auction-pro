@@ -1,13 +1,29 @@
 import type { TournamentConfig, Category, Player, Team, SoldPlayer, ValidationError } from '@/types';
-import type { DraftState, PickContext, SlotFairness } from '@/types/draft';
+import type { DraftDraw, DraftState, PickContext, SlotFairness } from '@/types/draft';
 import { getSquadSize } from '@/constants/auction';
-import { BALANCED_GRID, BALANCED_GRID_TEAMS, BALANCED_GRID_GROUPS } from '@/constants/draft';
+import { BALANCED_GRID, BALANCED_GRID_TEAMS, BALANCED_GRID_GROUPS, OPEN_ROUND } from '@/constants/draft';
 
 // ─── Round Schedule ───────────────────────────────────────────────────────────
 
+/** Picks per team that are tied to a tier (Σ `draftCount`). */
+export function getFixedPicks(config: TournamentConfig): number {
+  return config.categories.reduce((s, c) => s + (c.draftCount ?? 0), 0);
+}
+
+/**
+ * Rounds in which a team may take any player left: the squad places the tiers
+ * don't account for. This is what lets a pool that doesn't divide evenly be
+ * drafted (10 Gold between 6 teams = one each, then 4 more in an open round).
+ */
+export function getOpenRounds(config: TournamentConfig): number {
+  return Math.max(0, getSquadSize(config) - getFixedPicks(config));
+}
+
 /**
  * The category drawn in each round — one entry per round, in category order,
- * each category repeated by its `draftCount`. Length = total rounds = squadSize.
+ * each category repeated by its `draftCount`, then the open rounds (`OPEN_ROUND`).
+ * Open rounds come last so every team's guaranteed picks are made before anyone
+ * can take a second helping of a tier. Length = total rounds = squadSize.
  * Fully generic: derived from config, no fixed structure assumed.
  */
 export function getRoundSchedule(config: TournamentConfig): Category[] {
@@ -16,7 +32,14 @@ export function getRoundSchedule(config: TournamentConfig): Category[] {
     const n = c.draftCount ?? 0;
     for (let i = 0; i < n; i++) rounds.push(c.name);
   }
+  for (let i = getOpenRounds(config); i > 0; i--) rounds.push(OPEN_ROUND);
   return rounds;
+}
+
+/** The tier a recorded pick counts as: its round's, or in an open round the player's own. */
+export function getPickCategory(schedule: Category[], roundIndex: number, player: { category: Category }): Category {
+  const scheduled = schedule[roundIndex];
+  return scheduled === undefined || scheduled === OPEN_ROUND ? player.category : scheduled;
 }
 
 export function getDraftRounds(config: TournamentConfig): number {
@@ -42,7 +65,8 @@ function roundGroups(schedule: Category[]): number[] {
  * grouped exactly 2-3-2. Every other shape uses the generalized snake draft.
  */
 export function canUseBalancedGrid(config: TournamentConfig): boolean {
-  if (config.totalTeams !== BALANCED_GRID_TEAMS) return false;
+  // Open rounds have their own drawn order, so the grid's totals can't hold.
+  if (config.totalTeams !== BALANCED_GRID_TEAMS || getOpenRounds(config) > 0) return false;
   const groups = roundGroups(getRoundSchedule(config));
   return groups.length === BALANCED_GRID_GROUPS.length
     && groups.every((g, i) => g === BALANCED_GRID_GROUPS[i]);
@@ -51,11 +75,24 @@ export function canUseBalancedGrid(config: TournamentConfig): boolean {
 // ─── Pick Order ───────────────────────────────────────────────────────────────
 
 /**
+ * The order of the first open round: a second draw, independent of the base
+ * order, so who gets first choice of the leftover players is down to luck and
+ * not to who happened to open the draft. It comes from the half of the recorded
+ * seed the base shuffle doesn't use — nothing more to store, and every screen
+ * (projector, captain devices, a restored backup) works out the same order.
+ */
+export function getOpenRoundOrder({ baseOrder, seed }: DraftDraw): number[] {
+  return seed ? shuffleTeams(baseOrder, seed.slice(8) || seed) : [...baseOrder];
+}
+
+/**
  * For each round (0-based), the ordered list of teamIds picking (index 0 = picks
  * first). Uses the Balanced Grid when applicable, otherwise a snake draft
  * (order reverses every round) which generalizes to any team/round count.
+ * Open rounds snake from their own drawn order (`getOpenRoundOrder`).
  */
-export function generatePickOrder(config: TournamentConfig, baseOrder: number[]): number[][] {
+export function generatePickOrder(config: TournamentConfig, draw: DraftDraw): number[][] {
+  const { baseOrder } = draw;
   const rounds = getDraftRounds(config);
   const T = config.totalTeams;
 
@@ -72,16 +109,20 @@ export function generatePickOrder(config: TournamentConfig, baseOrder: number[])
     return order;
   }
 
-  // Snake: even rounds forward, odd rounds reversed.
+  // Snake: even rounds forward, odd rounds reversed — the open rounds likewise,
+  // counted from the first of them.
+  const tierRounds = rounds - getOpenRounds(config);
+  const openOrder = getOpenRoundOrder(draw);
   const order: number[][] = [];
   for (let r = 0; r < rounds; r++) {
-    order.push(r % 2 === 0 ? [...baseOrder] : [...baseOrder].reverse());
+    const [from, turn] = r < tierRounds ? [baseOrder, r] : [openOrder, r - tierRounds];
+    order.push(turn % 2 === 0 ? [...from] : [...from].reverse());
   }
   return order;
 }
 
 /** Context for the pick at `pickIndex` (= count of completed picks). */
-export function getPickContext(config: TournamentConfig, baseOrder: number[], pickIndex: number): PickContext {
+export function getPickContext(config: TournamentConfig, draw: DraftDraw, pickIndex: number): PickContext {
   const schedule = getRoundSchedule(config);
   const T = config.totalTeams;
   const totalPicks = T * schedule.length;
@@ -100,7 +141,7 @@ export function getPickContext(config: TournamentConfig, baseOrder: number[], pi
 
   const round = Math.floor(pickIndex / T);   // 0-based
   const positionInRound = pickIndex % T;     // 0-based
-  const onClockTeamId = generatePickOrder(config, baseOrder)[round]?.[positionInRound] ?? null;
+  const onClockTeamId = generatePickOrder(config, draw)[round]?.[positionInRound] ?? null;
 
   return {
     pickNumber: pickIndex + 1,
@@ -113,21 +154,31 @@ export function getPickContext(config: TournamentConfig, baseOrder: number[], pi
   };
 }
 
-/** Undrafted players in the given category (draft picks are category-scoped by round). */
-export function getDraftAvailablePlayers(players: Player[], category: Category): Player[] {
-  return players.filter((p) => p.status === 'pending' && p.category === category);
+/** Whether a round that draws from `roundCategory` may take this player. */
+export function canPickInRound(player: Player, roundCategory: Category): boolean {
+  return player.status === 'pending' && (roundCategory === OPEN_ROUND || player.category === roundCategory);
+}
+
+/** Undrafted players a round may pick from; an open round lists them tier by tier. */
+export function getDraftAvailablePlayers(config: TournamentConfig, players: Player[], roundCategory: Category): Player[] {
+  const available = players.filter((p) => canPickInRound(p, roundCategory));
+  if (roundCategory !== OPEN_ROUND) return available;
+  const tier = new Map(config.categories.map((c, i) => [c.name, i]));
+  const rank = (p: Player) => tier.get(p.category) ?? config.categories.length;
+  return available.sort((a, b) => rank(a) - rank(b));
 }
 
 // ─── Shared board derivations (admin DraftBoard + projector LiveDraftScreen) ──
 
-/** Remaining undrafted players per drafted category — the "X left" counters (spec §2.12). */
+/** Remaining undrafted players per category the draft can reach — the "X left" counters (spec §2.12). */
 export function getDraftRemainingCounts(
   config: TournamentConfig,
   players: Player[],
 ): { cat: Category; remaining: number }[] {
+  const hasOpen = getOpenRounds(config) > 0;
   return config.categories
-    .filter((c) => c.draftCount > 0)
-    .map((c) => ({ cat: c.name, remaining: getDraftAvailablePlayers(players, c.name).length }));
+    .filter((c) => c.draftCount > 0 || hasOpen)
+    .map((c) => ({ cat: c.name, remaining: getDraftAvailablePlayers(config, players, c.name).length }));
 }
 
 /** The next `count` teams on the clock after `picksMade`, in pick order. */
@@ -155,7 +206,7 @@ export interface RecentPick {
   category: Category;
 }
 
-/** The last `count` picks, newest first, with their round + scheduled category. */
+/** The last `count` picks, newest first, with their round + category. */
 export function getRecentPicks(
   config: TournamentConfig,
   teams: Team[],
@@ -171,7 +222,7 @@ export function getRecentPicks(
       player: soldPlayers[i],
       team: teams.find((t) => t.id === soldPlayers[i].teamId),
       round: r + 1,
-      category: schedule[r] ?? soldPlayers[i].category,
+      category: getPickCategory(schedule, r, soldPlayers[i]),
     });
   }
   return out;
@@ -180,14 +231,15 @@ export function getRecentPicks(
 // ─── Fairness ─────────────────────────────────────────────────────────────────
 
 /**
- * Per-team pick-position totals (per category and overall) for the given base
- * order — the data behind the fairness preview. For the Balanced Grid this
+ * Per-team pick-position totals (per category and overall) for the given
+ * draw — the data behind the fairness preview. For the Balanced Grid this
  * yields the proven 7 / 10-or-11 / 24-or-25 totals; for snake it shows the
  * actual (less balanced) totals so the operator sees the real spread.
  */
-export function getSlotFairness(config: TournamentConfig, baseOrder: number[]): SlotFairness[] {
+export function getSlotFairness(config: TournamentConfig, draw: DraftDraw): SlotFairness[] {
+  const { baseOrder } = draw;
   const schedule = getRoundSchedule(config);
-  const pickOrder = generatePickOrder(config, baseOrder);
+  const pickOrder = generatePickOrder(config, draw);
   const byTeam = new Map<number, SlotFairness>();
   for (const tid of baseOrder) byTeam.set(tid, { teamId: tid, perCategory: {}, overall: 0 });
 
@@ -216,6 +268,17 @@ export function getFairnessSpread(fairness: SlotFairness[]): number {
 /** Where every draft starts: the captain draw, teams in setup order, nothing drawn yet. */
 export function initialDraftState(teams: Team[]): DraftState {
   return { phase: 'captains', baseOrder: teams.map((t) => t.id), seed: '', captainSeed: '' };
+}
+
+/**
+ * Whether there is an open-round draw to show the audience: drawn, and the
+ * drafting it decides has not begun. The admin asks it when to put the draw on
+ * the projector; the projector asks it which draft scene to render.
+ */
+export function isDrawOnShow(config: TournamentConfig, draftState: DraftState): boolean {
+  return (draftState.phase === 'order' || draftState.phase === 'preview')
+    && draftState.seed !== ''
+    && getOpenRounds(config) > 0;
 }
 
 // ─── Seeded Shuffle (reproducible / auditable) ────────────────────────────────
@@ -262,41 +325,51 @@ export function assignCaptainsToTeams(teams: Team[], seed: string): Team[] {
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
-/** Draft-specific config validation: per-category picks must sum to squad size. */
+/** Draft-specific config validation: the tiers' picks must fit in the squad (fewer = open rounds). */
 export function validateDraftConfig(config: TournamentConfig): ValidationError[] {
   const errors: ValidationError[] = [];
   const squadSize = getSquadSize(config);
-  const total = config.categories.reduce((s, c) => s + (c.draftCount ?? 0), 0);
+  const total = getFixedPicks(config);
 
   config.categories.forEach((c, i) => {
+    if (c.name.trim().toLowerCase() === OPEN_ROUND.toLowerCase()) {
+      errors.push({ field: `cat_name_${i}`, message: `"${OPEN_ROUND}" is what open rounds are called. Use another name.` });
+    }
     if (!Number.isInteger(c.draftCount) || c.draftCount < 0) {
       errors.push({ field: `draftCount_${i}`, message: `${c.name}: picks per team must be a whole number ≥ 0.` });
     }
   });
 
-  if (errors.length === 0 && total !== squadSize) {
+  if (errors.length === 0 && total > squadSize) {
     errors.push({
       field: 'draftCount',
-      message: `Category picks per team add up to ${total}, but each squad drafts ${squadSize}. Adjust the per-category counts to match.`,
+      message: `Category picks per team add up to ${total}, but each squad only drafts ${squadSize}. Lower one or more tiers.`,
     });
   }
   return errors;
 }
 
-/** Per-category shortfalls: not enough players in the pool to fill every team's picks. */
+/**
+ * Shortfalls that would leave a pick with nobody to take: per category, the
+ * players its guaranteed rounds need; then (category = `OPEN_ROUND`) the players
+ * left over for the open rounds once those are made.
+ */
 export function getDraftReadiness(
   config: TournamentConfig,
   players: Player[],
 ): { category: Category; need: number; have: number }[] {
   const shortfalls: { category: Category; need: number; have: number }[] = [];
+  let spare = 0;
   for (const c of config.categories) {
     const need = config.totalTeams * (c.draftCount ?? 0);
-    if (need === 0) continue;
     // Count only draftable players — matches getDraftAvailablePlayers, so a
     // non-pending stray (e.g. from a restored backup) can't satisfy the gate.
     const have = players.filter((p) => p.status === 'pending' && p.category === c.name).length;
     if (have < need) shortfalls.push({ category: c.name, need, have });
+    else spare += have - need;
   }
+  const openNeed = config.totalTeams * getOpenRounds(config);
+  if (spare < openNeed) shortfalls.push({ category: OPEN_ROUND, need: openNeed, have: spare });
   return shortfalls;
 }
 
@@ -345,7 +418,9 @@ export function getDraftSetupErrors(
   if (dupPlayer) errors.push(`Duplicate player name: "${dupPlayer}".`);
 
   for (const s of getDraftReadiness(config, players)) {
-    errors.push(`Not enough ${s.category} players: ${s.have} of ${s.need} needed.`);
+    errors.push(s.category === OPEN_ROUND
+      ? `Not enough players for the open rounds: ${s.have} left over after the tier rounds, ${s.need} needed.`
+      : `Not enough ${s.category} players: ${s.have} of ${s.need} needed.`);
   }
   return errors;
 }

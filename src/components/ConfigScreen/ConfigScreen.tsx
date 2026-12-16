@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, Fragment } from 'react';
 import type { TournamentConfig, CategoryDefinition, ValidationError, Player } from '@/types';
 import { APP_NAME, DEFAULT_CONFIG, getSquadSize, getTotalSlots } from '@/constants/auction';
 import { normaliseConfig, validateConfig } from '@/utils/auction';
-import { validateDraftConfig } from '@/utils/draft';
+import { validateDraftConfig, getFixedPicks, getOpenRounds } from '@/utils/draft';
 import { formatPts } from '@/utils/format';
 import { darken, withAlpha } from '@/utils/color';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
@@ -229,6 +229,8 @@ interface Step2Props {
 function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStructural = false }: Step2Props) {
   const squadSize = getSquadSize(draft);
   const cats = draft.categories;
+  const fixedPicks = getFixedPicks(draft);
+  const openRounds = getOpenRounds(draft);
   // In an in-progress draft, changing pick counts or category order would desync
   // the generated schedule from picks already made, so lock those controls.
   const lockDraftStructure = draft.mode === 'draft' && lockStructural;
@@ -275,17 +277,20 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
       <h2 className={styles.stepTitle}>Player Categories</h2>
       <p className={styles.stepDesc}>
         {draft.mode === 'draft'
-          ? <>Define tiers from highest to lowest and how many of each every team drafts. Rounds run tier by tier, and the per-team picks must add up to the squad size of {squadSize}.</>
+          ? <>Define tiers from highest to lowest, and how many players every team is guaranteed from each. Rounds run tier by tier. Any of the {squadSize} picks you leave over become open rounds at the end, where a team may take any player left — use them when a tier doesn't divide evenly between {draft.totalTeams} teams.</>
           : <>Define tiers from highest to lowest. Unsold players demote to the next tier; the lowest-tier unsold players get their base price halved. Set max to 0 for no limit (capped by squad size of {squadSize}).</>}
       </p>
 
       {draft.mode === 'draft' && (() => {
-        const total = draft.categories.reduce((s, c) => s + (c.draftCount ?? 0), 0);
-        const ok = total === squadSize;
+        const ok = fixedPicks <= squadSize;
         return (
           <div className={`${styles.draftTotal} ${ok ? styles.draftTotalOk : styles.draftTotalBad}`} role="status">
             <Icon name={ok ? 'check-circle' : 'alert-triangle'} size={14} />
-            Picks per team: {total} / {squadSize}{ok ? '' : ` — adjust to total ${squadSize}`}
+            Picks per team: {!ok
+              ? `${fixedPicks} / ${squadSize} — lower one or more tiers`
+              : openRounds === 0
+                ? `${fixedPicks} / ${squadSize}`
+                : `${fixedPicks} from the tiers + ${openRounds} open round${openRounds !== 1 ? 's' : ''} = ${squadSize}`}
           </div>
         );
       })()}
@@ -408,7 +413,9 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
               ) : (
                 <span className={styles.hint}>
                   {draft.mode === 'draft'
-                    ? `Each team drafts ${cat.draftCount} from this tier`
+                    ? openRounds > 0
+                      ? `Each team drafts at least ${cat.draftCount} from this tier (${cat.draftCount * draft.totalTeams} needed) — more in open rounds`
+                      : `Each team drafts exactly ${cat.draftCount} from this tier (${cat.draftCount * draft.totalTeams} needed)`
                     : <>
                         {cat.min > 0 ? `Min ${cat.min}` : 'No minimum'}
                         {' · '}
@@ -425,7 +432,7 @@ function Step2({ draft, onChange, errors, setErrors, existingPlayers, lockStruct
 
       <div style={{ marginTop: 16, padding: '12px 16px', background: 'var(--surface2)', borderRadius: 10, fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
         {draft.mode === 'draft'
-          ? <>Tier order matters — the draft runs tier by tier, from the top of this list down.</>
+          ? <>Tier order matters — the draft runs tier by tier, from the top of this list down, with any open rounds last.</>
           : <>Tier order matters — unsold players demote down the list. The lowest tier's unsold players
               get their base price halved instead of being removed.</>}
       </div>
@@ -444,6 +451,7 @@ function Step3({ draft, mode }: Step3Props) {
   const squadSize  = getSquadSize(draft);
   const totalSlots = getTotalSlots(draft);
   const totalPot   = draft.totalTeams * draft.budget;
+  const openRounds = draft.mode === 'draft' ? getOpenRounds(draft) : 0;
 
   const summaryItems = [
     { label: 'Format',         value: draft.mode === 'draft' ? 'Draft' : 'Auction' },
@@ -453,7 +461,7 @@ function Step3({ draft, mode }: Step3Props) {
     { label: 'Total Slots',    value: String(totalSlots) },
     ...(draft.mode === 'draft'
       ? [
-          { label: 'Rounds',      value: String(squadSize) },
+          { label: 'Rounds',      value: openRounds > 0 ? `${squadSize} (${openRounds} open)` : String(squadSize) },
           { label: 'Total Picks', value: String(totalSlots) },
         ]
       : [
@@ -493,7 +501,7 @@ function Step3({ draft, mode }: Step3Props) {
             <span className={styles.catSummaryName}>{cat.name}</span>
             <span className={styles.catSummaryLimits}>
               {draft.mode === 'draft'
-                ? `×${cat.draftCount} per team`
+                ? `${openRounds > 0 ? 'at least ' : '×'}${cat.draftCount} per team`
                 : <>
                     {cat.min > 0 ? `min ${cat.min}` : ''}
                     {cat.min > 0 && cat.max > 0 ? ' · ' : ''}

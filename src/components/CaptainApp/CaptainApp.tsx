@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Player } from '@/types';
 import type { CaptainSnapshot } from '@/types/remote';
 import { APP_NAME, getSquadSize, getCategoryStyle } from '@/constants/auction';
+import { OPEN_ROUND } from '@/constants/draft';
 import { parseCaptainLink, getCaptainView } from '@/utils/remote';
 import { teamLabel } from '@/utils/format';
 import { withAlpha } from '@/utils/color';
@@ -115,7 +116,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
     detail = 'Keep this page open — you will pick here when it is your turn.';
   } else if (myTurn) {
     headline = 'Your pick';
-    detail = `Choose a ${ctx.category} player below.`;
+    detail = ctx.category === OPEN_ROUND ? 'Open round: choose any player below.' : `Choose a ${ctx.category} player below.`;
   } else {
     headline = view.onClockTeam ? `${teamLabel(view.onClockTeam)} is picking` : 'Waiting';
     detail = view.picksUntilMyTurn === null
@@ -207,7 +208,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
           )}
 
           {view.browseCategory && catStyle && (
-            <section className={styles.card} aria-label={`Available ${view.browseCategory} players`}>
+            <section className={styles.card} aria-label={view.browseCategory === OPEN_ROUND ? 'Available players' : `Available ${view.browseCategory} players`}>
               <div className={styles.cardHead}>
                 <h2 className={styles.sectionTitle}>{myTurn ? 'Choose a player' : 'Your next pick comes from'}</h2>
                 <span
@@ -231,11 +232,14 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
               <ul className={styles.playerList}>
                 {shown.map((p, i) => (
                   <li key={p.id} className={styles.playerRow} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
-                    <Avatar src={null} name={p.name} size={38} color={catStyle.color} />
+                    <Avatar src={null} name={p.name} size={38} color={getCategoryStyle(config, p.category).color} />
                     <div className={styles.playerText}>
                       <span className={styles.playerName}>{p.name}</span>
                       {p.description && <span className={styles.playerDesc}>{p.description}</span>}
                     </div>
+                    {view.browseCategory === OPEN_ROUND && (
+                      <span className={styles.squadCat} style={{ color: getCategoryStyle(config, p.category).color }}>{p.category}</span>
+                    )}
                     {myTurn && (
                       <button
                         className={styles.pickBtn}
@@ -249,7 +253,7 @@ function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttem
                   </li>
                 ))}
                 {shown.length === 0 && (
-                  <li className={styles.empty}>{query ? 'No player matches that search.' : 'No players left in this category.'}</li>
+                  <li className={styles.empty}>{query ? 'No player matches that search.' : 'No players left to pick from.'}</li>
                 )}
               </ul>
             </section>

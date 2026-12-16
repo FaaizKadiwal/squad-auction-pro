@@ -13,7 +13,8 @@ interface CategoryPillsProps {
 /**
  * Per-team category tally pills — "{initial}: {count}/{target}" — coloured by
  * category. The target is the auction per-team `max` or, in draft mode, the
- * exact `draftCount`. Shared by the auction sidebar, squads, and live squad view.
+ * guaranteed `draftCount` — dropped once an open round takes a team past it.
+ * Shared by the auction sidebar, squads, and live squad view.
  */
 export function CategoryPills({ teamId, soldPlayers, config }: CategoryPillsProps) {
   const isDraft = getMode(config) === 'draft';
@@ -32,7 +33,7 @@ export function CategoryPills({ teamId, soldPlayers, config }: CategoryPillsProp
               border: `1px solid ${withAlpha(cat.color, 0.22)}`,
             }}
           >
-            {cat.name[0]}: {count}{target > 0 ? `/${target}` : ''}
+            {cat.name[0]}: {count}{target > 0 && !(isDraft && count > target) ? `/${target}` : ''}
           </span>
         );
       })}

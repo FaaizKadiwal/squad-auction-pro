@@ -1,7 +1,7 @@
 import type { TournamentConfig, Team, Player, SoldPlayer } from '@/types';
 import type { DraftState } from '@/types/draft';
 import { getTotalSlots } from '@/constants/auction';
-import { getRoundSchedule } from '@/utils/draft';
+import { getRoundSchedule, getPickCategory, getOpenRounds, getOpenRoundOrder } from '@/utils/draft';
 import { getSquad, getSpent, getTotalSpent } from '@/utils/auction';
 import { teamLabel, teamNameById } from '@/utils/format';
 
@@ -36,7 +36,7 @@ export function buildDraftCsv({ config, teams, soldPlayers }: DraftExportInput):
     rows.push([
       String(i + 1),
       String(r + 1),
-      schedule[r] ?? sp.category,
+      getPickCategory(schedule, r, sp),
       teamNameById(teams, sp.teamId),
       team?.captain ?? '',
       sp.name,
@@ -56,7 +56,7 @@ export function buildDraftJson({ config, teams, soldPlayers, draftState, generat
     return {
       pick: i + 1,
       round: r + 1,
-      category: schedule[r] ?? sp.category,
+      category: getPickCategory(schedule, r, sp),
       team: teamNameById(teams, sp.teamId),
       player: sp.name,
       timestamp: sp.soldAt ?? null,
@@ -77,6 +77,9 @@ export function buildDraftJson({ config, teams, soldPlayers, draftState, generat
       seed: draftState.seed,
       captainSeed: draftState.captainSeed,
       baseOrder: draftState.baseOrder.map((id) => teamNameById(teams, id)),
+      ...(getOpenRounds(config) > 0 && {
+        openRoundOrder: getOpenRoundOrder(draftState).map((id) => teamNameById(teams, id)),
+      }),
       rosters,
       history,
     },

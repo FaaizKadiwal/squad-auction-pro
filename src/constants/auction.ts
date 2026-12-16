@@ -1,5 +1,6 @@
 import type { Category, CategoryDefinition, TournamentConfig, TournamentMode, TabId } from '@/types';
 import type { IconName } from '@/components/Icon/Icon';
+import { OPEN_ROUND, OPEN_ROUND_STYLE } from '@/constants/draft';
 
 // ─── App Identity ────────────────────────────────────────────────────────────
 
@@ -59,6 +60,7 @@ export function getCategoryStyle(
   config: TournamentConfig,
   categoryName: Category,
 ): { color: string; bg: string } {
+  if (categoryName === OPEN_ROUND) return OPEN_ROUND_STYLE;
   const def = getCategoryDef(config, categoryName);
   return def
     ? { color: def.color, bg: def.bgColor }

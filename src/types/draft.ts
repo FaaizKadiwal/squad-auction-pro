@@ -13,9 +13,12 @@ export type DraftPhase = 'captains' | 'order' | 'preview' | 'drafting' | 'finali
 export interface DraftState {
   phase: DraftPhase;
   baseOrder: number[];   // teamIds in slot order S1..Sn (the random input)
-  seed: string;          // recorded seed (hex) for the base-order shuffle
+  seed: string;          // recorded seed (16 hex digits): first half = base-order shuffle, second half = open-round draw
   captainSeed: string;   // recorded seed for the captain→team draw — both auditable
 }
+
+/** What decides who picks when: the drawn base order and the seed it came from. */
+export type DraftDraw = Pick<DraftState, 'baseOrder' | 'seed'>;
 
 // ─── Derived Draft Views ──────────────────────────────────────────────────────
 

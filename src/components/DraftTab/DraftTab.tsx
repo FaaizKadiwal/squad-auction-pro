@@ -3,8 +3,9 @@ import type { Team, Player, SoldPlayer } from '@/types';
 import type { DraftState } from '@/types/draft';
 import type { BroadcastHandle } from '@/hooks/useBroadcast';
 import { getSquadSize, getCategoryStyle, getTotalSlots } from '@/constants/auction';
+import { OPEN_ROUND } from '@/constants/draft';
 import {
-  getRoundSchedule, getSlotFairness, getFairnessSpread, canUseBalancedGrid,
+  getRoundSchedule, getSlotFairness, getFairnessSpread, canUseBalancedGrid, getOpenRounds, getOpenRoundOrder,
   makeSeed, shuffleTeams, assignCaptainsToTeams, getDraftSetupErrors,
   getCaptainDrawErrors, getDraftReadiness,
 } from '@/utils/draft';
@@ -139,6 +140,34 @@ function CaptainScreen({ teams, players, draftState, onDraftStateChange, onTeams
   );
 }
 
+// ─── Open Round Draw (shown where the order is drawn and where it is reviewed) ─
+
+function OpenRoundDraw({ teams, draftState }: Pick<DraftTabProps, 'teams' | 'draftState'>) {
+  const { config } = useTournament();
+  const openRounds = getOpenRounds(config);
+  if (openRounds === 0 || !draftState.seed) return null;
+  return (
+    <section className={styles.previewSection} aria-label="Open round order">
+      <h2 className={styles.sectionTitle}>Open Round Order</h2>
+      <p className={styles.fairNote}>
+        A separate draw, so every team has an equal chance of first choice from the players left over.
+        {openRounds > 1 && ` It reverses in each of the ${openRounds} open rounds.`}
+      </p>
+      <ol className={styles.openOrder} key={draftState.seed}>
+        {getOpenRoundOrder(draftState).map((id, i) => {
+          const team = teams.find((t) => t.id === id);
+          return (
+            <li key={id} className={styles.roundBadge} style={{ color: team?.color, borderColor: withAlpha(team?.color ?? '#888888', 0.33), '--i': i } as React.CSSProperties}>
+              <span className={styles.roundNum}>{i + 1}</span>
+              {teamNameById(teams, id)}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 // ─── Order Screen ─────────────────────────────────────────────────────────────
 
 function OrderScreen({ teams, players, draftState, onDraftStateChange, onToast }: DraftTabProps) {
@@ -207,6 +236,8 @@ function OrderScreen({ teams, players, draftState, onDraftStateChange, onToast }
         ))}
       </div>
 
+      <OpenRoundDraw teams={teams} draftState={draftState} />
+
       <div className={styles.footerBar}>
         <button className={styles.primaryBtn} onClick={confirm} disabled={!hasShuffled || drawErrors.length > 0}>
           Confirm Order <Icon name="arrow-down" size={14} style={{ transform: 'rotate(-90deg)' }} />
@@ -221,10 +252,14 @@ function OrderScreen({ teams, players, draftState, onDraftStateChange, onToast }
 function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast }: DraftTabProps) {
   const { config } = useTournament();
   const schedule = useMemo(() => getRoundSchedule(config), [config]);
-  const fairness = useMemo(() => getSlotFairness(config, draftState.baseOrder), [config, draftState.baseOrder]);
+  const fairness = useMemo(() => getSlotFairness(config, draftState), [config, draftState]);
   const spread = getFairnessSpread(fairness);
   const usingGrid = canUseBalancedGrid(config);
-  const catNames = config.categories.filter((c) => c.draftCount > 0).map((c) => c.name);
+  const catNames = [...new Set(schedule)]; // the tiers drafted, plus the open rounds if there are any
+  const tierShort = useMemo(
+    () => getDraftReadiness(config, players).some((s) => s.category !== OPEN_ROUND),
+    [config, players]
+  );
   // THIS is where the full roster gate lives — drafting needs a complete pool.
   const setupErrors = useMemo(() => getDraftSetupErrors(config, teams, players), [config, teams, players]);
 
@@ -247,7 +282,7 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
       {setupErrors.length > 0 && (
         <div className={styles.warnBanner} role="alert">
           <Icon name="alert-triangle" size={14} />
-          <span>Before the draft can start: {setupErrors.join(' ')} Complete the pool in the Setup tab.</span>
+          <span>Before the draft can start: {setupErrors.join(' ')} Complete the pool in the Setup tab{tierShort ? ', or lower that tier\'s picks per team in Edit Config — the difference becomes an open round.' : '.'}</span>
         </div>
       )}
 
@@ -255,7 +290,7 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
         <Icon name={usingGrid ? 'shield-check' : 'scale'} size={14} />
         {usingGrid
           ? 'Balanced Custom Grid — mathematically optimal (overall spread ' + spread + ')'
-          : `Snake draft — overall pick-position spread ${spread}`}
+          : `Snake draft — overall pick-position spread ${spread}${getOpenRounds(config) > 0 ? ', including the open round draw' : ''}`}
       </div>
 
       {/* Captains → teams (drawn) */}
@@ -287,6 +322,8 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
           })}
         </div>
       </section>
+
+      <OpenRoundDraw teams={teams} draftState={draftState} />
 
       {/* Fairness table */}
       <section className={styles.previewSection}>

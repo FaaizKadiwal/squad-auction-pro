@@ -223,6 +223,10 @@
 }
 .roundNum { font-family: var(--font-mono); opacity: 0.7; font-size: 10px; }
 
+/* The open-round draw: the names land one after another, once per draw (keyed by seed) */
+.openOrder { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin-top: 10px; }
+.openOrder > li { background: var(--surface2); animation: captainIn 0.45s var(--ease-out) calc(var(--i, 0) * 70ms) both; }
+
 .tableWrap { overflow-x: auto; }
 .fairTable {
   width: 100%;
@@ -376,6 +380,7 @@
 .poolInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .poolName { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poolDesc { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poolCat { flex-shrink: 0; font-size: 11px; font-weight: 700; } /* open rounds only: the list mixes tiers */
 .pickBtn {
   display: inline-flex;
   align-items: center;
@@ -428,7 +433,7 @@
 .matrix thead th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
 .matrixCorner { color: var(--muted); }
 .matrixRnd { font-family: var(--font-mono); font-weight: 700; }
-.matrixCat { font-size: 9px; opacity: 0.7; margin-left: 3px; }
+.matrixCat { font-size: 10px; opacity: 0.7; margin-left: 3px; }
 .matrixCell {
   color: color-mix(in srgb, var(--cell-color) 85%, var(--text));
   max-width: 90px;

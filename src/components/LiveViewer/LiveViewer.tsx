@@ -10,10 +10,12 @@ import { LivePlayerReveal, type RevealTeam } from '@/components/LivePlayerReveal
 import { LiveUnsoldOverlay } from '@/components/LiveUnsoldOverlay/LiveUnsoldOverlay';
 import { LiveSquadView } from '@/components/LiveSquadView/LiveSquadView';
 import { LiveDraftScreen } from '@/components/LiveDraftScreen/LiveDraftScreen';
+import { LiveDrawScreen } from '@/components/LiveDrawScreen/LiveDrawScreen';
 import { LogoTransition } from '@/components/LogoTransition/LogoTransition';
 import { Loader } from '@/components/Loader/Loader';
 import { Icon } from '@/components/Icon/Icon';
 import { getMode } from '@/constants/auction';
+import { isDrawOnShow } from '@/utils/draft';
 import styles from './LiveViewer.module.css';
 
 // ─── Display phase includes LOGO_TRANSITION on top of data phases ───────────
@@ -117,6 +119,9 @@ export function LiveViewerApp() {
   const unsoldId = state.unsoldInfo?.player.id;
   const unsoldBase = state.players.find((p) => p.id === unsoldId)?.basePrice;
 
+  // Before the first pick, the draft's scene is the draw that decides its order.
+  const showDraw = state.config !== null && state.draftState !== null && isDrawOnShow(state.config, state.draftState);
+
   if (!state.connected || !state.config) {
     return (
       <div className={styles.liveRoot}>
@@ -217,7 +222,13 @@ export function LiveViewerApp() {
               </div>
             )}
 
-            {displayPhase === 'DRAFT' && state.draftState && (
+            {displayPhase === 'DRAFT' && state.draftState && showDraw && (
+              <div className={styles.phaseEnter} key={`draw-${state.draftState.seed}`}>
+                <LiveDrawScreen draftState={state.draftState} teams={state.teams} config={state.config} />
+              </div>
+            )}
+
+            {displayPhase === 'DRAFT' && state.draftState && !showDraw && (
               <div className={styles.phaseEnter} key="draft">
                 <LiveDraftScreen
                   draftState={state.draftState}

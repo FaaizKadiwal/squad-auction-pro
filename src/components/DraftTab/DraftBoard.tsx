@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Player } from '@/types';
 import { getSquadSize, getCategoryStyle } from '@/constants/auction';
+import { OPEN_ROUND } from '@/constants/draft';
 import {
   getPickContext, generatePickOrder, getRoundSchedule, getDraftAvailablePlayers,
   getDraftRemainingCounts, getUpcomingTeams, getRecentPicks,
@@ -21,8 +22,8 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
   const squadSize = getSquadSize(config);
   const T = config.totalTeams;
   const schedule = useMemo(() => getRoundSchedule(config), [config]);
-  const pickOrder = useMemo(() => generatePickOrder(config, draftState.baseOrder), [config, draftState.baseOrder]);
-  const pickCtx = getPickContext(config, draftState.baseOrder, soldPlayers.length);
+  const pickOrder = useMemo(() => generatePickOrder(config, draftState), [config, draftState]);
+  const pickCtx = getPickContext(config, draftState, soldPlayers.length);
 
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState<Player | null>(null);
@@ -45,11 +46,13 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
 
   const onClockTeam = teams.find((t) => t.id === pickCtx.onClockTeamId) ?? null;
   const catStyle = getCategoryStyle(config, pickCtx.category);
+  const isOpen = pickCtx.category === OPEN_ROUND;
+  const poolNoun = isOpen ? 'players' : `${pickCtx.category} players`;
 
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return getDraftAvailablePlayers(players, pickCtx.category).filter((p) => q === '' || p.name.toLowerCase().includes(q));
-  }, [players, pickCtx.category, search]);
+    return getDraftAvailablePlayers(config, players, pickCtx.category).filter((p) => q === '' || p.name.toLowerCase().includes(q));
+  }, [config, players, pickCtx.category, search]);
 
   const undo = () => {
     const u = onUndoPick();
@@ -170,27 +173,28 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
         {/* ── Available players ── */}
         <div className={styles.poolCard}>
           <div className={styles.poolHead}>
-            <span className={styles.poolTitle}>Available {pickCtx.category} <span className={styles.poolCount}>({available.length})</span></span>
+            <span className={styles.poolTitle}>Available {isOpen ? 'players — any tier' : pickCtx.category} <span className={styles.poolCount}>({available.length})</span></span>
           </div>
           <input
             className={styles.poolSearch}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${pickCtx.category} players…`}
+            placeholder={`Search ${poolNoun}…`}
             aria-label="Search available players"
           />
           {available.length === 0 ? (
-            <p className={styles.poolEmpty}>{search.trim() ? `No players match "${search.trim()}"` : `No ${pickCtx.category} players available`}</p>
+            <p className={styles.poolEmpty}>{search.trim() ? `No players match "${search.trim()}"` : `No ${poolNoun} available`}</p>
           ) : (
             <ul className={styles.poolList}>
               {available.map((p) => (
                 <li key={p.id} className={styles.poolRow}>
-                  <Avatar src={p.photoBase64} name={p.name} size={32} color={catStyle.color} />
+                  <Avatar src={p.photoBase64} name={p.name} size={32} color={getCategoryStyle(config, p.category).color} />
                   <div className={styles.poolInfo}>
                     <span className={styles.poolName}>{p.name}</span>
                     {p.description && <span className={styles.poolDesc}>{p.description}</span>}
                   </div>
+                  {isOpen && <span className={styles.poolCat} style={{ color: getCategoryStyle(config, p.category).color }}>{p.category}</span>}
                   <button className={styles.pickBtn} onClick={() => setPending(p)} style={{ borderColor: onClockTeam?.color, color: onClockTeam?.color }}>
                     <Icon name="check" size={13} /> Draft
                   </button>
@@ -248,7 +252,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
               {pickOrder.map((round, r) => (
                 <tr key={r}>
                   <th scope="row" className={styles.matrixRnd} style={{ color: getCategoryStyle(config, schedule[r]).color }}>
-                    {r + 1}<span className={styles.matrixCat}>{schedule[r][0]}</span>
+                    {r + 1}<span className={styles.matrixCat}>{schedule[r] === OPEN_ROUND ? 'Any' : schedule[r][0]}</span>
                   </th>
                   {round.map((tid, pos) => {
                     const globalIdx = r * T + pos;
@@ -276,7 +280,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
         <ConfirmDialog
           title="Confirm Pick"
           message={
-            <>Draft <strong style={{ color: 'var(--text)' }}>{pending.name}</strong> ({pickCtx.category}) to{' '}
+            <>Draft <strong style={{ color: 'var(--text)' }}>{pending.name}</strong> ({pending.category}) to{' '}
             <strong style={{ color: onClockTeam.color }}>{teamLabel(onClockTeam)}</strong>?</>
           }
           confirmLabel="Confirm Pick"

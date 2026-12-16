@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useCallback } from 'react';
 import type { TournamentConfig, Team, Player, SoldPlayer, Category } from '@/types';
 import type { DraftState } from '@/types/draft';
 import type {
-  LiveMessage, SyncStateMessage, BiddingPayload, BidLogEntry, SoldPayload, UnsoldInfo, ViewerPhase, ChannelMessage,
+  LiveMessage, BiddingPayload, BidLogEntry, SoldPayload, UnsoldInfo, ViewerPhase, ChannelMessage,
 } from '@/types/live';
 import { LIVE_CHANNEL_NAME, MAX_LOG_ENTRIES } from '@/constants/auction';
 
@@ -58,6 +58,25 @@ export function useBroadcast({ config, teams, players, soldPlayers, draftState }
     channelRef.current?.postMessage(msg);
   }, []);
 
+  // The full snapshot: the answer to a viewer that asks, and the only message
+  // that carries the config.
+  const sendSync = useCallback(() => {
+    const cfg = configRef.current;
+    if (!cfg) return;
+    send({
+      type: 'SYNC_STATE',
+      config:      cfg,
+      teams:       teamsRef.current,
+      players:     playersRef.current,
+      soldPlayers: soldPlayersRef.current,
+      phase:       phaseRef.current,
+      bidding:     biddingRef.current,
+      lastSold:    lastSoldRef.current,
+      unsoldInfo:  unsoldInfoRef.current,
+      draftState:  draftStateRef.current,
+    });
+  }, [send]);
+
   // Open channel + listen for SYNC_REQUEST
   useEffect(() => {
     let ch: BroadcastChannel;
@@ -70,22 +89,7 @@ export function useBroadcast({ config, teams, players, soldPlayers, draftState }
     channelRef.current = ch;
 
     ch.onmessage = (e: MessageEvent<ChannelMessage>) => {
-      const cfg = configRef.current;
-      if (e.data?.type === 'SYNC_REQUEST' && cfg) {
-        const sync: SyncStateMessage = {
-          type: 'SYNC_STATE',
-          config:      cfg,
-          teams:       teamsRef.current,
-          players:     playersRef.current,
-          soldPlayers: soldPlayersRef.current,
-          phase:       phaseRef.current,
-          bidding:     biddingRef.current,
-          lastSold:    lastSoldRef.current,
-          unsoldInfo:  unsoldInfoRef.current,
-          draftState:  draftStateRef.current,
-        };
-        ch.postMessage(sync);
-      }
+      if (e.data?.type === 'SYNC_REQUEST') sendSync();
     };
 
     return () => {
@@ -96,7 +100,17 @@ export function useBroadcast({ config, teams, players, soldPlayers, draftState }
       // throws, which crashed the Draft tab when the page was reloaded mid-draft.
       if (channelRef.current === ch) channelRef.current = null;
     };
-  }, []);
+  }, [sendSync]);
+
+  // A viewer stops asking once it has a snapshot, and no event message carries
+  // the config — so after Edit Config (or a new launch) an open projector would
+  // go on working out rounds, budgets and limits from the old settings. Push it.
+  const syncedConfigRef = useRef(config);
+  useEffect(() => {
+    if (syncedConfigRef.current === config) return;
+    syncedConfigRef.current = config;
+    sendSync();
+  }, [config, sendSync]);
 
   // ── Broadcast methods ─────────────────────────────────────────────────────
 

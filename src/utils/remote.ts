@@ -2,7 +2,7 @@ import type { Team, Player, SoldPlayer, TournamentConfig, Category } from '@/typ
 import type { DraftState, DraftPhase, PickContext } from '@/types/draft';
 import type { RemoteSession, CaptainLink, CaptainSnapshot } from '@/types/remote';
 import { getMode } from '@/constants/auction';
-import { getPickContext, generatePickOrder, getRoundSchedule, getDraftAvailablePlayers } from '@/utils/draft';
+import { getPickContext, generatePickOrder, getRoundSchedule, getDraftAvailablePlayers, canPickInRound } from '@/utils/draft';
 
 // Captain devices — the pure half: room/key codes, links, the image-free
 // snapshot, the referee check for a pick request, and the captain's view.
@@ -111,14 +111,14 @@ export function validateRemotePick(
   if (getMode(config) !== 'draft' || !draftState || draftState.phase !== 'drafting') {
     return fail('The draft is not running right now.');
   }
-  const ctx = getPickContext(config, draftState.baseOrder, soldPlayers.length);
+  const ctx = getPickContext(config, draftState, soldPlayers.length);
   if (ctx.complete) return fail('The draft is complete.');
   if (request.pickNumber !== ctx.pickNumber) return fail('That pick has already been made.');
   if (ctx.onClockTeamId !== request.teamId) return fail('It is not your turn.');
 
   const player = players.find((p) => p.id === request.playerId);
   if (!player || player.status !== 'pending') return fail('That player is no longer available.');
-  if (player.category !== ctx.category) return fail(`This round picks from ${ctx.category}.`);
+  if (!canPickInRound(player, ctx.category)) return fail(`This round picks from ${ctx.category}.`);
 
   return { ok: true, player, team, ctx };
 }
@@ -136,7 +136,7 @@ export interface CaptainView {
   myTurn: boolean;
   /** How many picks come before this team's next one (0 = on the clock now); null when it has none left. */
   picksUntilMyTurn: number | null;
-  /** Category of this team's next pick — what the captain browses. */
+  /** Category of this team's next pick (or `OPEN_ROUND`) — what the captain browses. */
   browseCategory: Category | null;
   /** Players still available in `browseCategory`. */
   available: Player[];
@@ -160,18 +160,18 @@ export function getCaptainView(snapshot: CaptainSnapshot, teamId: number): Capta
   if (draftState.phase !== 'drafting') return view;
 
   const done = soldPlayers.length;
-  const ctx = getPickContext(config, draftState.baseOrder, done);
+  const ctx = getPickContext(config, draftState, done);
   view.ctx = ctx;
   if (ctx.complete) return view;
   view.onClockTeam = teams.find((t) => t.id === ctx.onClockTeamId) ?? null;
   view.myTurn = ctx.onClockTeamId === teamId;
 
   // This team's next pick, counting from the one on the clock.
-  const flat = generatePickOrder(config, draftState.baseOrder).flat();
+  const flat = generatePickOrder(config, draftState).flat();
   const next = flat.findIndex((id, i) => i >= done && id === teamId);
   if (next === -1) return view;
   view.picksUntilMyTurn = next - done;
   view.browseCategory = schedule[Math.floor(next / config.totalTeams)] ?? null;
-  if (view.browseCategory) view.available = getDraftAvailablePlayers(players, view.browseCategory);
+  if (view.browseCategory) view.available = getDraftAvailablePlayers(config, players, view.browseCategory);
   return view;
 }

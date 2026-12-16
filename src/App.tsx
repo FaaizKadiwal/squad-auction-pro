@@ -8,7 +8,7 @@ import { DEFAULT_TEAM_COLORS, STORAGE_KEYS, getMode } from '@/constants/auction'
 import {
   validateSaleEdit, validateConfigEdit, getCategoryRenames, getStagePlayer, toBiddingPayload,
 } from '@/utils/auction';
-import { initialDraftState } from '@/utils/draft';
+import { initialDraftState, isDrawOnShow } from '@/utils/draft';
 import { createRemoteSession, withTeamKeys } from '@/utils/remote';
 import { DEFAULT_RULES_DOC, normaliseRulesDoc } from '@/utils/rules';
 import { buildBackup, parseBackup, type BackupData } from '@/utils/backup';
@@ -96,6 +96,19 @@ export default function App() {
     const player = getStagePlayer(auctionStage, players, teams);
     if (player) broadcast.broadcastBiddingSync(toBiddingPayload(auctionStage, player));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The open-round draw goes on the projector as soon as it is made, again after
+  // a re-shuffle or a reload, and comes off if the draw is undone (teams or
+  // rounds edited, reset). Once drafting starts, DraftBoard takes the screen.
+  const drawSeed = config && draftState && isDrawOnShow(config, draftState) ? draftState.seed : null;
+  const isDrafting = draftState?.phase === 'drafting';
+  const shownDrawRef = useRef<string | null>(null);
+  useEffect(() => {
+    const shown = shownDrawRef.current;
+    shownDrawRef.current = drawSeed;
+    if (drawSeed) broadcast.broadcastDraftClock();
+    else if (shown && !isDrafting) broadcast.broadcastShowIdle();
+  }, [drawSeed, isDrafting, broadcast]);
 
   /** Drop any in-progress bidding, telling the projector if one was on stage. */
   const dropAuctionStage = useCallback(() => {

@@ -16,7 +16,7 @@ export interface CategoryDefinition {
   bgColor: string; // dark background for badges, e.g. "#2a1f00"
   min: number;     // minimum picks per team (0 = no minimum) — auction mode
   max: number;     // maximum picks per team (0 = unlimited) — auction mode
-  draftCount: number; // exact picks per team of this category in DRAFT mode (rounds); Σ must equal squadSize
+  draftCount: number; // picks every team is guaranteed from this category in DRAFT mode (= its rounds); Σ ≤ squadSize, the rest are open rounds
 }
 
 export interface TournamentConfig {

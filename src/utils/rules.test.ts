@@ -157,6 +157,14 @@ describe('built-in rules', () => {
     expect(getBuiltInRules(auction).map((s) => s.title)).toContain('Bidding Cap Rule');
   });
 
+  it('explains open rounds only when the draft has some', () => {
+    expect(rulesToText(getBuiltInRules(draft))).not.toContain('open');
+    const open: TournamentConfig = { ...draft, categories: draft.categories.map((c, i) => (i === 0 ? { ...c, draftCount: c.draftCount - 1 } : c)) };
+    const text = rulesToText(getBuiltInRules(open));
+    expect(text).toContain('The last round is open');
+    expect(text).toContain('at least');
+  });
+
   it('gives every built-in section an icon and at least one rule', () => {
     for (const section of [...getBuiltInRules(auction), ...getBuiltInRules(draft)]) {
       expect(section.icon).toBeTruthy();
