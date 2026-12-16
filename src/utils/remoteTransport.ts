@@ -15,7 +15,11 @@ import { REMOTE_CHANNEL_NAME } from '@/constants/auction';
  *   the same computer only. Good for trying the feature out.
  */
 export interface RemoteTransport {
-  send(message: RemoteMessage): void;
+  /**
+   * A message goes to the team it names. A `STATE` names none: it goes to every
+   * team this screen has a line to, or to `onlyTeamId` alone.
+   */
+  send(message: RemoteMessage, onlyTeamId?: number): void;
   close(): void;
 }
 
@@ -24,9 +28,10 @@ export interface RemoteAddress {
   room: string;
   /**
    * teamId → key: the private lines this screen uses — every team's for the
-   * organiser, just its own for a captain. A team's requests and their answers
-   * travel on a line named after its key, so no other captain's device ever
-   * sees that key; only the (public) tournament state goes to the whole room.
+   * organiser, just its own for a captain. Everything travels on a line named
+   * after the team's key, the tournament state included. There is no line the
+   * whole room shares: every captain knows the room code, so on a shared line
+   * one captain could pose as the organiser to the others.
    */
   keys: Record<number, string>;
 }
@@ -107,41 +112,47 @@ function openLine(client: SupabaseClient, name: string, deliver: (data: unknown)
 }
 
 function openOnline(address: RemoteAddress, deliver: (data: unknown) => void): RemoteTransport {
-  const early: RemoteMessage[] = []; // sent before the library has loaded
+  const early: [RemoteMessage, number?][] = []; // sent before the library has loaded
   let closed = false;
-  let roomLine: Line | null = null;
+  let opened = false;
   const teamLines = new Map<number, Line>();
 
-  // The whole room hears the tournament state; everything else is between the
-  // organiser and one team, on that team's private line.
-  const route = (message: RemoteMessage) => {
-    const line = message.type === 'STATE' ? roomLine : teamLines.get(message.teamId);
-    line?.send(message);
+  const route = (message: RemoteMessage, onlyTeamId?: number) => {
+    const teamId = message.type === 'STATE' ? onlyTeamId : message.teamId;
+    if (teamId === undefined) teamLines.forEach((line) => line.send(message));
+    else teamLines.get(teamId)?.send(message);
+  };
+
+  // A team's line speaks for that team only. Without this, a captain could name
+  // another team on their own line and have the answer sent to that team.
+  const deliverFrom = (teamId: number) => (data: unknown) => {
+    const message = data as RemoteMessage | null;
+    if (message && typeof message === 'object' && 'teamId' in message && message.teamId !== teamId) return;
+    deliver(data);
   };
 
   void getClient().then((client) => {
     if (closed) return;
-    roomLine = openLine(client, `sap-${address.room}`, deliver);
-    for (const [teamId, key] of Object.entries(address.keys)) {
-      if (key) teamLines.set(Number(teamId), openLine(client, `sap-${address.room}-${key}`, deliver));
+    for (const [id, key] of Object.entries(address.keys)) {
+      const teamId = Number(id);
+      if (key) teamLines.set(teamId, openLine(client, `sap-${address.room}-${key}`, deliverFrom(teamId)));
     }
-    early.splice(0).forEach(route);
+    opened = true;
+    early.splice(0).forEach(([message, onlyTeamId]) => route(message, onlyTeamId));
   }).catch((error: unknown) => {
     console.error('[captain devices] could not open the online link', error);
   });
 
   return {
-    send: (message) => {
+    send: (message, onlyTeamId) => {
       if (closed) return;
-      if (roomLine) route(message);
-      else if (early.length < MAX_WAITING) early.push(message);
+      if (opened) route(message, onlyTeamId);
+      else if (early.length < MAX_WAITING) early.push([message, onlyTeamId]);
     },
     close: () => {
       closed = true;
-      roomLine?.close();
       teamLines.forEach((line) => line.close());
       teamLines.clear();
-      roomLine = null;
     },
   };
 }

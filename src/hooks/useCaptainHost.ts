@@ -78,7 +78,7 @@ export function useCaptainHost(input: CaptainHostInput): { connectedTeamIds: num
           transport.send({
             type: 'STATE', room,
             snapshot: buildSnapshot(versionRef.current, now.config, now.teams, now.players, now.soldPlayers, now.draftState),
-          });
+          }, message.teamId);
         }
         return;
       }
