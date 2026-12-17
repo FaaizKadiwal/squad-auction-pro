@@ -4,6 +4,7 @@ import type { BidIncrement } from '@/constants/auction';
 import { getActiveIncrement } from '@/constants/auction';
 import { getBidCap, getSquad, getCatCount, getCapStatus } from '@/utils/auction';
 import { formatPts, teamLabel } from '@/utils/format';
+import { readableOnDark } from '@/utils/color';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { useTournament } from '@/context/TournamentContext';
@@ -60,8 +61,8 @@ export const BidTeamPanel = memo(function BidTeamPanel({
       <div className={styles.header}>
         <Avatar src={team.logoBase64} name={team.name} size={28} color={team.color} square />
         <div className={styles.nameBlock}>
-          {isLeading && <div className={styles.leadTag} style={{ color: team.color }}><Icon name="trophy" size={10} /> Leading</div>}
-          <div className={styles.teamName} style={{ color: team.color }}>
+          {isLeading && <div className={styles.leadTag} style={{ color: readableOnDark(team.color) }}><Icon name="trophy" size={10} /> Leading</div>}
+          <div className={styles.teamName} style={{ color: readableOnDark(team.color) }}>
             {teamLabel(team)}
           </div>
         </div>

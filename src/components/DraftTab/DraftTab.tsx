@@ -10,7 +10,7 @@ import {
   getCaptainDrawErrors, getDraftReadiness,
 } from '@/utils/draft';
 import { teamLabel, teamNameById } from '@/utils/format';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { buildDraftCsv, buildDraftJson, downloadFile, fileBase } from '@/utils/export';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
@@ -122,7 +122,7 @@ function CaptainScreen({ teams, players, draftState, onDraftStateChange, onTeams
             className={`${styles.captainCard} ${assigned ? styles.captainReveal : ''}`}
             style={{ borderTopColor: team.color, animationDelay: `${i * 0.08}s` } as React.CSSProperties}
           >
-            <div className={styles.captainTeam} style={{ color: team.color }}>{teamLabel(team)}</div>
+            <div className={styles.captainTeam} style={{ color: readableOnDark(team.color) }}>{teamLabel(team)}</div>
             <div className={styles.captainRow}>
               <Avatar src={assigned ? team.captainBase64 : null} name={assigned ? team.captain : '?'} size={44} color={team.color} />
               <span className={styles.captainName}>{assigned ? (team.captain || '—') : 'awaiting draw'}</span>
@@ -157,7 +157,7 @@ function OpenRoundDraw({ teams, draftState }: Pick<DraftTabProps, 'teams' | 'dra
         {getOpenRoundOrder(draftState).map((id, i) => {
           const team = teams.find((t) => t.id === id);
           return (
-            <li key={id} className={styles.roundBadge} style={{ color: team?.color, borderColor: withAlpha(team?.color ?? '#888888', 0.33), '--i': i } as React.CSSProperties}>
+            <li key={id} className={styles.roundBadge} style={{ color: readableOnDark(team?.color), borderColor: withAlpha(team?.color ?? '#888888', 0.33), '--i': i } as React.CSSProperties}>
               <span className={styles.roundNum}>{i + 1}</span>
               {teamNameById(teams, id)}
             </li>
@@ -230,7 +230,7 @@ function OrderScreen({ teams, players, draftState, onDraftStateChange, onToast }
           <div key={team.id} className={styles.slotCard} style={{ borderLeftColor: team.color }}>
             <span className={styles.slotNum}>S{i + 1}</span>
             <Avatar src={team.logoBase64} name={team.name} size={34} color={team.color} square />
-            <span className={styles.slotTeam} style={{ color: team.color }}>{teamLabel(team)}</span>
+            <span className={styles.slotTeam} style={{ color: readableOnDark(team.color) }}>{teamLabel(team)}</span>
             {!hasShuffled && <span className={styles.slotPending}>not shuffled</span>}
           </div>
         ))}
@@ -301,7 +301,7 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
             <div key={team.id} className={styles.captainChip} style={{ borderColor: withAlpha(team.color, 0.33) }}>
               <Avatar src={team.captainBase64} name={team.captain} size={24} color={team.color} />
               <span className={styles.captainChipCap}>{team.captain || '—'}</span>
-              <span className={styles.captainChipTeam} style={{ color: team.color }}>{teamLabel(team)}</span>
+              <span className={styles.captainChipTeam} style={{ color: readableOnDark(team.color) }}>{teamLabel(team)}</span>
             </div>
           ))}
         </div>
@@ -344,7 +344,7 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
                 return (
                   <tr key={f.teamId}>
                     <td className={styles.slotCell}>S{i + 1}</td>
-                    <td style={{ color: team?.color }}>{teamNameById(teams, f.teamId)}</td>
+                    <td style={{ color: readableOnDark(team?.color) }}>{teamNameById(teams, f.teamId)}</td>
                     {catNames.map((c) => <td key={c} className={styles.numCell}>{f.perCategory[c] ?? 0}</td>)}
                     <td className={styles.numCell} style={{ fontWeight: 700 }}>{f.overall}</td>
                   </tr>
@@ -398,7 +398,7 @@ function FinalizedScreen({ teams, soldPlayers, draftState }: DraftTabProps) {
       <div className={styles.finalSquads}>
         {teams.map((team) => (
           <div key={team.id} className={styles.finalTeamCard} style={{ borderTopColor: team.color }}>
-            <div className={styles.finalTeamName} style={{ color: team.color }}>{teamLabel(team)}</div>
+            <div className={styles.finalTeamName} style={{ color: readableOnDark(team.color) }}>{teamLabel(team)}</div>
             <div className={styles.finalPills}><CategoryPills teamId={team.id} soldPlayers={soldPlayers} config={config} /></div>
           </div>
         ))}

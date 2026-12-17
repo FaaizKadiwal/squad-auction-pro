@@ -76,6 +76,13 @@ describe('buildSnapshot', () => {
     expect(snap.soldPlayers[0]).toMatchObject({ id: 1, teamId: 1 });
     expect(snap.draftState).toBe(drafting);
   });
+
+  it('leaves out team fields this version does not know, such as art in another version\'s backup', () => {
+    const foreign = teams.map((t) => ({ ...t, portraitArt: { full: 'data:x' } }));
+    const snap = buildSnapshot(1, config, foreign, pool, [], drafting);
+    expect(JSON.stringify(snap)).not.toContain('data:');
+    expect(snap.teams[0]).toMatchObject({ id: 1, name: 'Team 1', captain: 'Cap 1', color: '#123456' });
+  });
 });
 
 describe('validateRemotePick', () => {

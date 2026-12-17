@@ -320,7 +320,7 @@ export function shuffleTeams(teamIds: number[], seed: string): number[] {
 export function assignCaptainsToTeams(teams: Team[], seed: string): Team[] {
   const pool = teams.map((t) => ({ captain: t.captain, captainBase64: t.captainBase64 }));
   const order = shuffleTeams(teams.map((_, i) => i), seed); // permutation of pool indices
-  return teams.map((t, i) => ({ ...t, captain: pool[order[i]].captain, captainBase64: pool[order[i]].captainBase64 }));
+  return teams.map((t, i) => ({ ...t, ...pool[order[i]] }));
 }
 
 // ─── Validation ───────────────────────────────────────────────────────────────

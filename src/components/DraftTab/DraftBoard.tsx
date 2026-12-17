@@ -8,7 +8,7 @@ import {
 } from '@/utils/draft';
 import { getSquad } from '@/utils/auction';
 import { teamLabel } from '@/utils/format';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
@@ -122,7 +122,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
             <div className={styles.clockTeamRow} key={onClockTeam.id}>
               <Avatar src={onClockTeam.logoBase64} name={onClockTeam.name} size={40} color={onClockTeam.color} square />
               <div>
-                <div className={styles.clockTeamName} style={{ color: onClockTeam.color }}>{teamLabel(onClockTeam)}</div>
+                <div className={styles.clockTeamName} style={{ color: readableOnDark(onClockTeam.color) }}>{teamLabel(onClockTeam)}</div>
                 {onClockTeam.captain && <div className={styles.clockCaptain}>Captain · {onClockTeam.captain}</div>}
               </div>
             </div>
@@ -195,7 +195,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
                     {p.description && <span className={styles.poolDesc}>{p.description}</span>}
                   </div>
                   {isOpen && <span className={styles.poolCat} style={{ color: getCategoryStyle(config, p.category).color }}>{p.category}</span>}
-                  <button className={styles.pickBtn} onClick={() => setPending(p)} style={{ borderColor: onClockTeam?.color, color: onClockTeam?.color }}>
+                  <button className={styles.pickBtn} onClick={() => setPending(p)} style={{ borderColor: readableOnDark(onClockTeam?.color), color: readableOnDark(onClockTeam?.color) }}>
                     <Icon name="check" size={13} /> Draft
                   </button>
                 </li>
@@ -213,7 +213,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
               const isClock = team.id === pickCtx.onClockTeamId;
               return (
                 <div key={team.id} className={`${styles.progRow} ${isClock ? styles.progRowClock : ''}`} style={{ borderLeftColor: team.color }}>
-                  <span className={styles.progName} style={{ color: team.color }}>{teamLabel(team)}</span>
+                  <span className={styles.progName} style={{ color: readableOnDark(team.color) }}>{teamLabel(team)}</span>
                   <span className={styles.progCount}>{drafted}/{squadSize}</span>
                   <div className={styles.progPills}><CategoryPills teamId={team.id} soldPlayers={soldPlayers} config={config} /></div>
                 </div>
@@ -228,7 +228,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
                 <div key={player.id} className={styles.recentRow}>
                   <span className={styles.recentR}>R{round}</span>
                   <span className={styles.recentName}>{player.name}</span>
-                  <span className={styles.recentTeam} style={{ color: team?.color }}>{team ? teamLabel(team) : ''}</span>
+                  <span className={styles.recentTeam} style={{ color: readableOnDark(team?.color) }}>{team ? teamLabel(team) : ''}</span>
                   <span className={styles.recentCat} style={{ color: getCategoryStyle(config, category).color }}>{category[0]}</span>
                 </div>
               ))}
@@ -281,7 +281,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
           title="Confirm Pick"
           message={
             <>Draft <strong style={{ color: 'var(--text)' }}>{pending.name}</strong> ({pending.category}) to{' '}
-            <strong style={{ color: onClockTeam.color }}>{teamLabel(onClockTeam)}</strong>?</>
+            <strong style={{ color: readableOnDark(onClockTeam.color) }}>{teamLabel(onClockTeam)}</strong>?</>
           }
           confirmLabel="Confirm Pick"
           tone="success"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { TournamentConfig, Team, Player, SoldPlayer } from '@/types';
 import type { DraftState } from '@/types/draft';
 import { getCategoryStyle } from '@/constants/auction';
@@ -6,9 +6,10 @@ import {
   getPickContext, generatePickOrder, getRoundSchedule,
   getDraftRemainingCounts, getUpcomingTeams, getRecentPicks,
 } from '@/utils/draft';
+import { usePickReveal } from '@/hooks/usePickReveal';
 import { teamLabel } from '@/utils/format';
 import { getInitials } from '@/utils/image';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { LivePlayerReveal } from '@/components/LivePlayerReveal/LivePlayerReveal';
@@ -37,29 +38,8 @@ export function LiveDraftScreen({ draftState, teams, players, soldPlayers, confi
   const pickCtx = getPickContext(config, draftState, soldPlayers.length);
   const onClock = teams.find((t) => t.id === pickCtx.onClockTeamId) ?? null;
 
-  // ── A new pick takes the screen: exactly one more player than a moment ago.
-  // Anything else (an undo, a restore, the first snapshot) shows no card.
-  const count = soldPlayers.length;
-  const prevCount = useRef(count);
-  const latestSold = useRef(soldPlayers);
-  latestSold.current = soldPlayers;
-  const [revealId, setRevealId] = useState<number | null>(null);
-
-  useEffect(() => {
-    const prev = prevCount.current;
-    prevCount.current = count;
-    if (count === prev) return;
-    setRevealId(count === prev + 1 ? latestSold.current[count - 1].id : null);
-  }, [count]);
-
-  useEffect(() => {
-    if (revealId === null) return;
-    const timer = window.setTimeout(() => setRevealId(null), REVEAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [revealId]);
-
-  // Looked up fresh each render, so a pick that is undone mid-reveal drops out.
-  const revealIndex = revealId === null ? -1 : soldPlayers.findIndex((p) => p.id === revealId);
+  // A new pick takes the screen.
+  const revealIndex = usePickReveal(soldPlayers, REVEAL_MS);
   if (revealIndex >= 0) {
     const pick = soldPlayers[revealIndex];
     const team = teams.find((t) => t.id === pick.teamId)
@@ -166,7 +146,7 @@ export function LiveDraftScreen({ draftState, teams, players, soldPlayers, confi
                 />
                 <div className={styles.recentText}>
                   <span className={styles.recentName}>{player.name}</span>
-                  <span className={styles.recentTeam} style={{ color: team?.color }}>
+                  <span className={styles.recentTeam} style={{ color: readableOnDark(team?.color) }}>
                     {team ? teamLabel(team) : player.teamName}
                   </span>
                 </div>

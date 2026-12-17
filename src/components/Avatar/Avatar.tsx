@@ -1,5 +1,5 @@
 import { getInitials } from '@/utils/image';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import styles from './Avatar.module.css';
 
 interface AvatarProps {
@@ -36,7 +36,7 @@ export function Avatar({
   return (
     <div
       className={`${square ? styles.logoFallback : styles.avatarFallback} ${className}`}
-      style={{ ...dim, background: bg, border, color, fontSize, ...style }}
+      style={{ ...dim, background: bg, border, color: readableOnDark(color), fontSize, ...style }}
       aria-label={name}
       role="img"
     >

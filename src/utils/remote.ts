@@ -2,6 +2,8 @@ import type { Team, Player, SoldPlayer, TournamentConfig, Category } from '@/typ
 import type { DraftState, DraftPhase, PickContext } from '@/types/draft';
 import type { RemoteSession, CaptainLink, CaptainSnapshot } from '@/types/remote';
 import { getMode } from '@/constants/auction';
+import { OPEN_ROUND } from '@/constants/draft';
+import { teamLabel } from '@/utils/format';
 import { getPickContext, generatePickOrder, getRoundSchedule, getDraftAvailablePlayers, canPickInRound } from '@/utils/draft';
 
 // Captain devices — the pure half: room/key codes, links, the image-free
@@ -64,7 +66,9 @@ export function buildSnapshot(
   return {
     v,
     config: { ...config, logoBase64: null },
-    teams: teams.map((t) => ({ ...t, logoBase64: null, captainBase64: null, cardBase64: null })),
+    // Field by field: a backup from another version can carry team fields (even
+    // images) this one does not know, and they must not travel to the phones.
+    teams: teams.map(({ id, name, captain, color }) => ({ id, name, captain, color, logoBase64: null, captainBase64: null, cardBase64: null })),
     players: players.map((p) => ({ ...p, photoBase64: null })),
     soldPlayers: soldPlayers.map((p) => ({ ...p, photoBase64: null })),
     draftState,
@@ -174,4 +178,32 @@ export function getCaptainView(snapshot: CaptainSnapshot, teamId: number): Capta
   view.browseCategory = schedule[Math.floor(next / config.totalTeams)] ?? null;
   if (view.browseCategory) view.available = getDraftAvailablePlayers(config, players, view.browseCategory);
   return view;
+}
+
+/** The captain's situation in words: a headline and one line under it. */
+export function describeCaptainTurn(view: CaptainView): { headline: string; detail: string } {
+  const { phase, ctx, myTurn, onClockTeam, picksUntilMyTurn } = view;
+  if (phase === 'none') {
+    return { headline: 'No draft here', detail: 'This tournament is not a draft, so there is nothing to pick on this screen.' };
+  }
+  if (phase === 'finalized' || ctx?.complete) {
+    return { headline: 'Draft complete', detail: 'Every pick is in. Your squad is below.' };
+  }
+  if (phase !== 'drafting' || !ctx) {
+    return { headline: 'Waiting for the draft to start', detail: 'Keep this page open — you will pick here when it is your turn.' };
+  }
+  if (myTurn) {
+    return {
+      headline: 'Your pick',
+      detail: ctx.category === OPEN_ROUND ? 'Open round: choose any player below.' : `Choose a ${ctx.category} player below.`,
+    };
+  }
+  return {
+    headline: onClockTeam ? `${teamLabel(onClockTeam)} is picking` : 'Waiting',
+    detail: picksUntilMyTurn === null
+      ? 'You have made all your picks.'
+      : picksUntilMyTurn === 1
+        ? 'You are next.'
+        : `Your next pick is ${picksUntilMyTurn} picks away.`,
+  };
 }

@@ -4,6 +4,7 @@ import { getCategoryStyle, getMode, getTotalSlots } from '@/constants/auction';
 import { getSquad, getSpent, getCategoryNeeds, getTotalSpent } from '@/utils/auction';
 import { buildAuctionCsv, buildAuctionJson, downloadFile, fileBase } from '@/utils/export';
 import { formatPts, teamLabel, teamNameById } from '@/utils/format';
+import { readableOnDark } from '@/utils/color';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
@@ -54,7 +55,7 @@ const TeamSquadCard = memo(function TeamSquadCard({ team, soldPlayers, onEditPla
           />
 
           <div className={styles.teamText}>
-            <div className={styles.teamName} style={{ color: team.color }}>
+            <div className={styles.teamName} style={{ color: readableOnDark(team.color) }}>
               {teamLabel(team)}
             </div>
 

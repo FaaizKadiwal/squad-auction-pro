@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { Player } from '@/types';
+import { useMemo } from 'react';
 import type { CaptainSnapshot } from '@/types/remote';
 import { APP_NAME, getSquadSize, getCategoryStyle } from '@/constants/auction';
 import { OPEN_ROUND } from '@/constants/draft';
-import { parseCaptainLink, getCaptainView } from '@/utils/remote';
+import { parseCaptainLink } from '@/utils/remote';
 import { teamLabel } from '@/utils/format';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { useCaptainClient, type CaptainStatus, type PickAttempt } from '@/hooks/useCaptainClient';
+import { useCaptainScreen } from '@/hooks/useCaptainScreen';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { Loader } from '@/components/Loader/Loader';
@@ -71,72 +71,24 @@ interface CaptainScreenProps {
 
 function CaptainScreen({ snapshot, teamId, status, attempt, onPick, onClearAttempt }: CaptainScreenProps) {
   const { config } = snapshot;
-  const view = useMemo(() => getCaptainView(snapshot, teamId), [snapshot, teamId]);
+  const { view, headline, detail, search, setSearch, pending, setPending, won, wonIndex } =
+    useCaptainScreen(snapshot, teamId, attempt, onClearAttempt);
   const { team, ctx, myTurn } = view;
-  const [search, setSearch] = useState('');
-  const [pending, setPending] = useState<Player | null>(null);
   const live = status === 'live';
   const squadSize = getSquadSize(config);
-
-  // A buzz when the turn arrives, where the device supports it. Browsers refuse
-  // (and log a warning) until the page has been touched once, so ask first.
-  useEffect(() => {
-    if (myTurn && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(200);
-  }, [myTurn]);
-
-  // The pick on the clock moved: a half-made choice belonged to the old one.
-  const pickNumber = ctx?.pickNumber ?? 0;
-  useEffect(() => {
-    setPending(null);
-    setSearch('');
-  }, [pickNumber]);
-
-  // A success message clears itself; a failure stays until dismissed.
-  useEffect(() => {
-    if (attempt.status !== 'done') return;
-    const timer = window.setTimeout(onClearAttempt, 6000);
-    return () => window.clearTimeout(timer);
-  }, [attempt.status, onClearAttempt]);
 
   if (!team) {
     return <Notice title="This team is no longer in the tournament" body="Ask the organiser for a new link." />;
   }
 
   const drafting = view.phase === 'drafting' && !!ctx && !ctx.complete;
-  let headline: string;
-  let detail: string;
-  if (view.phase === 'none') {
-    headline = 'No draft here';
-    detail = 'This tournament is not a draft, so there is nothing to pick on this screen.';
-  } else if (view.phase === 'finalized' || ctx?.complete) {
-    headline = 'Draft complete';
-    detail = 'Every pick is in. Your squad is below.';
-  } else if (view.phase !== 'drafting' || !ctx) {
-    headline = 'Waiting for the draft to start';
-    detail = 'Keep this page open — you will pick here when it is your turn.';
-  } else if (myTurn) {
-    headline = 'Your pick';
-    detail = ctx.category === OPEN_ROUND ? 'Open round: choose any player below.' : `Choose a ${ctx.category} player below.`;
-  } else {
-    headline = view.onClockTeam ? `${teamLabel(view.onClockTeam)} is picking` : 'Waiting';
-    detail = view.picksUntilMyTurn === null
-      ? 'You have made all your picks.'
-      : view.picksUntilMyTurn === 1
-        ? 'You are next.'
-        : `Your next pick is ${view.picksUntilMyTurn} picks away.`;
-  }
-
   const query = search.trim().toLowerCase();
   const shown = query ? view.available.filter((p) => p.name.toLowerCase().includes(query)) : view.available;
   const catStyle = view.browseCategory ? getCategoryStyle(config, view.browseCategory) : null;
 
-  // The pick this device just made, once the organiser's screen has it.
-  const wonIndex = attempt.status === 'done' ? snapshot.soldPlayers.findIndex((p) => p.id === attempt.playerId) : -1;
-  const won = wonIndex >= 0 ? snapshot.soldPlayers[wonIndex] : null;
-
   const pageVars = {
-    '--team-color': team.color,
-    '--clock-color': myTurn ? 'var(--success)' : view.onClockTeam?.color ?? 'var(--accent)',
+    '--team-color': readableOnDark(team.color),
+    '--clock-color': myTurn ? 'var(--success)' : readableOnDark(view.onClockTeam?.color) ?? 'var(--accent)',
   } as React.CSSProperties;
 
   return (

@@ -9,7 +9,7 @@ import {
   getStagePlayer, toBiddingPayload,
 } from '@/utils/auction';
 import { formatPts, formatPct, getBarColorToken, teamLabel } from '@/utils/format';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
@@ -329,7 +329,7 @@ export function AuctionTab({
                 {/* Current bid */}
                 <div className={styles.bidDisplay}>
                   <div className={styles.bidLabel}>Current Bid</div>
-                  <div key={currentBid} className={styles.bidAmount} style={{ color: leadingTeam?.color ?? 'var(--accent)' }}>
+                  <div key={currentBid} className={styles.bidAmount} style={{ color: readableOnDark(leadingTeam?.color) ?? 'var(--accent)' }}>
                     {formatPts(currentBid)} pts
                   </div>
                   <div key={leadingTeam?.id ?? 'none'} className={styles.bidLeader}>
@@ -469,7 +469,7 @@ export function AuctionTab({
               <div className={styles.logScroll} role="log" aria-live="polite">
                 {log.map((e, i) => (
                   <div key={i} className={styles.logEntry}>
-                    <span style={{ color: e.teamColor, fontWeight: 700 }}>{teamLabel({ name: e.teamName, id: e.teamId })}</span>
+                    <span style={{ color: readableOnDark(e.teamColor), fontWeight: 700 }}>{teamLabel({ name: e.teamName, id: e.teamId })}</span>
                     <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentPlayer?.name}</span>
                     <span style={{ color: 'var(--gold)', fontWeight: 700 }}>{formatPts(e.bid)}</span>
                   </div>
@@ -518,8 +518,8 @@ export function AuctionTab({
                 <div className={styles.sbTeamHeader}>
                   <Avatar src={team.logoBase64} name={team.name} size={36} color={team.color} square />
                   <div className={styles.sbTeamInfo}>
-                    {isLeading && <div className={styles.sbLeadTag} style={{ color: team.color }}><Icon name="trophy" size={11} /> Leader</div>}
-                    <div className={styles.sbTeamName} style={{ color: team.color }}>
+                    {isLeading && <div className={styles.sbLeadTag} style={{ color: readableOnDark(team.color) }}><Icon name="trophy" size={11} /> Leader</div>}
+                    <div className={styles.sbTeamName} style={{ color: readableOnDark(team.color) }}>
                       {teamLabel(team)}
                     </div>
                     {team.captain && (
@@ -616,7 +616,7 @@ export function AuctionTab({
           title="Confirm Sale"
           message={
             <>Sell <strong style={{ color: 'var(--text)' }}>{currentPlayer.name}</strong> to{' '}
-            <strong style={{ color: leadingTeam.color }}>{teamLabel(leadingTeam)}</strong> for{' '}
+            <strong style={{ color: readableOnDark(leadingTeam.color) }}>{teamLabel(leadingTeam)}</strong> for{' '}
             <strong style={{ color: 'var(--gold)' }}>{formatPts(currentBid)} pts</strong>?</>
           }
           confirmLabel="Confirm SOLD"

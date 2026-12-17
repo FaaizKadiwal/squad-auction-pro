@@ -3,7 +3,7 @@ import type { TournamentConfig, Team, SoldPlayer } from '@/types';
 import type { BiddingPayload } from '@/types/live';
 import { getCategoryStyle, getActiveIncrement, getSquadSize } from '@/constants/auction';
 import { formatPts, teamLabel } from '@/utils/format';
-import { withAlpha } from '@/utils/color';
+import { withAlpha, readableOnDark } from '@/utils/color';
 import { getBidCap, getSquad, getSpent, getCapStatus } from '@/utils/auction';
 import { Avatar } from '@/components/Avatar/Avatar';
 import styles from './LiveBiddingScreen.module.css';
@@ -133,7 +133,7 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
           <div className={styles.bidLabel}>CURRENT BID</div>
           <div
             className={`${styles.bidAmount} ${bump ? styles.bidBump : ''}`}
-            style={{ color: leadingTeam?.color ?? 'var(--accent)' }}
+            style={{ color: readableOnDark(leadingTeam?.color) ?? 'var(--accent)' }}
           >
             {formatPts(currentBid)} <span className={styles.bidPts}>PTS</span>
           </div>
@@ -144,7 +144,7 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
               <Avatar src={leadingTeam.logoBase64} name={leadingTeam.name} size={52} color={leadingTeam.color} square />
               <div className={styles.leadingInfo}>
                 <span className={styles.leadingLabel}>LEADING BID</span>
-                <span className={styles.leadingTeamName} style={{ color: leadingTeam.color }}>
+                <span className={styles.leadingTeamName} style={{ color: readableOnDark(leadingTeam.color) }}>
                   {teamLabel(leadingTeam)}
                 </span>
               </div>
@@ -195,17 +195,17 @@ export function LiveBiddingScreen({ bidding, teams, soldPlayers, config }: LiveB
                 <div className={styles.cardHeader}>
                   <Avatar src={team.logoBase64} name={team.name} size={44} color={team.color} square />
                   <div className={styles.cardNameBlock}>
-                    <span className={styles.cardTeamName} style={{ color: isLeading ? team.color : 'var(--text)' }}>
+                    <span className={styles.cardTeamName} style={{ color: isLeading ? readableOnDark(team.color) : 'var(--text)' }}>
                       {teamLabel(team)}
                     </span>
                     {isLeading && (
-                      <span className={styles.leadBadge} style={{ color: team.color, borderColor: withAlpha(team.color, 0.375) }}>LEADING</span>
+                      <span className={styles.leadBadge} style={{ color: readableOnDark(team.color), borderColor: withAlpha(team.color, 0.375) }}>LEADING</span>
                     )}
                   </div>
                   {/* Bid amount (right side) */}
                   {bidInfo && (
                     <div className={styles.cardBidEnd}>
-                      <span className={styles.cardBidAmount} style={{ color: isLeading ? team.color : 'var(--accent)' }}>
+                      <span className={styles.cardBidAmount} style={{ color: isLeading ? readableOnDark(team.color) : 'var(--accent)' }}>
                         {formatPts(bidInfo.lastBid)}
                       </span>
                       <span className={bidInfo.raise === 0 ? styles.cardBidBase : styles.cardBidRaise}>

@@ -98,17 +98,18 @@ export default function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The open-round draw goes on the projector as soon as it is made, again after
-  // a re-shuffle or a reload, and comes off if the draw is undone (teams or
-  // rounds edited, reset). Once drafting starts, DraftBoard takes the screen.
+  // a re-shuffle or a reload. Once drafting starts, DraftBoard takes the screen
+  // and keeps it when finalized. Either comes off when the draft goes back to its
+  // start (teams or rounds edited, reset, a backup imported over a rehearsal).
   const drawSeed = config && draftState && isDrawOnShow(config, draftState) ? draftState.seed : null;
-  const isDrafting = draftState?.phase === 'drafting';
-  const shownDrawRef = useRef<string | null>(null);
+  const isBoardPhase = draftState?.phase === 'drafting' || draftState?.phase === 'finalized';
+  const draftOnShowRef = useRef(false);
   useEffect(() => {
-    const shown = shownDrawRef.current;
-    shownDrawRef.current = drawSeed;
+    const wasOnShow = draftOnShowRef.current;
+    draftOnShowRef.current = drawSeed !== null || isBoardPhase;
     if (drawSeed) broadcast.broadcastDraftClock();
-    else if (shown && !isDrafting) broadcast.broadcastShowIdle();
-  }, [drawSeed, isDrafting, broadcast]);
+    else if (wasOnShow && !isBoardPhase) broadcast.broadcastShowIdle();
+  }, [drawSeed, isBoardPhase, broadcast]);
 
   /** Drop any in-progress bidding, telling the projector if one was on stage. */
   const dropAuctionStage = useCallback(() => {
