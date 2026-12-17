@@ -45,9 +45,13 @@ export function PlayerCard({
         <div className={styles.art} />
         {art && <img className={styles.artImg} src={art} alt="" />}
 
-        <div className={styles.photo} data-kind={photo ? (cutout ? 'cutout' : 'framed') : 'empty'}>
-          {photo ? <img src={photo} alt="" /> : <span className={styles.initials}>{getInitials(name)}</span>}
-        </div>
+        {/* Initials stand in for a missing photo on the generated card only; a
+            team's own artwork is the picture, so nothing covers it. */}
+        {(photo || !art) && (
+          <div className={styles.photo} data-kind={photo ? (cutout ? 'cutout' : 'framed') : 'empty'}>
+            {photo ? <img src={photo} alt="" /> : <span className={styles.initials}>{getInitials(name)}</span>}
+          </div>
+        )}
 
         <div className={styles.scrim} />
 

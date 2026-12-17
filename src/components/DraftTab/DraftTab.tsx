@@ -16,7 +16,7 @@ import { useTournament } from '@/context/TournamentContext';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { CategoryPills } from '@/components/CategoryPills/CategoryPills';
-import { DraftBoard } from './DraftBoard';
+import { DraftBoard, LiveScreenButtons } from './DraftBoard';
 import styles from './DraftTab.module.css';
 
 export interface DraftTabProps {
@@ -370,7 +370,7 @@ function PreviewScreen({ teams, players, draftState, onDraftStateChange, onToast
 
 // ─── Finalized Screen ─────────────────────────────────────────────────────────
 
-function FinalizedScreen({ teams, soldPlayers, draftState }: DraftTabProps) {
+function FinalizedScreen({ teams, soldPlayers, draftState, broadcast }: DraftTabProps) {
   const { config } = useTournament();
   const totalPicks = getTotalSlots(config);
 
@@ -411,6 +411,13 @@ function FinalizedScreen({ teams, soldPlayers, draftState }: DraftTabProps) {
         <button className={styles.secondaryBtn} onClick={() => doExport('csv')}><Icon name="list" size={14} /> CSV</button>
         <button className={styles.secondaryBtn} onClick={() => doExport('json')}><Icon name="layers" size={14} /> JSON</button>
       </div>
+
+      {broadcast && (
+        <div className={styles.exportRow}>
+          <span className={styles.exportLabel}>Live screen</span>
+          <LiveScreenButtons broadcast={broadcast} />
+        </div>
+      )}
     </main>
   );
 }

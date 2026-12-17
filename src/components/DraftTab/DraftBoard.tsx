@@ -14,8 +14,23 @@ import { Avatar } from '@/components/Avatar/Avatar';
 import { Icon } from '@/components/Icon/Icon';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { CategoryPills } from '@/components/CategoryPills/CategoryPills';
+import type { BroadcastHandle } from '@/hooks/useBroadcast';
 import type { DraftTabProps } from './DraftTab';
 import styles from './DraftTab.module.css';
+
+/** Puts every squad, or the tournament logo, on the projector. */
+export function LiveScreenButtons({ broadcast }: { broadcast: BroadcastHandle }) {
+  return (
+    <>
+      <button className={styles.liveBtn} onClick={() => broadcast.broadcastShowSquads()} aria-label="Show squads on live viewer">
+        <Icon name="users" size={12} /> Squads
+      </button>
+      <button className={styles.liveBtn} onClick={() => broadcast.broadcastShowIdle()} aria-label="Show tournament logo on live viewer">
+        <Icon name="monitor" size={12} /> Logo
+      </button>
+    </>
+  );
+}
 
 export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftStateChange, onPick, onUndoPick, onToast, broadcast }: DraftTabProps) {
   const { config } = useTournament();
@@ -74,6 +89,12 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
             <button className={styles.undoBtn} onClick={undo}>
               <Icon name="undo" size={13} /> Undo Last Pick
             </button>
+          )}
+          {broadcast && (
+            <div className={styles.exportRow}>
+              <span className={styles.exportLabel}>Live screen</span>
+              <LiveScreenButtons broadcast={broadcast} />
+            </div>
           )}
         </div>
         {confirmingFinalize && (
@@ -142,16 +163,7 @@ export function DraftBoard({ teams, players, soldPlayers, draftState, onDraftSta
             <button className={styles.undoBtn} onClick={undo} disabled={soldPlayers.length === 0}>
               <Icon name="undo" size={13} /> Undo
             </button>
-            {broadcast && (
-              <>
-                <button className={styles.liveBtn} onClick={() => broadcast.broadcastShowSquads()} aria-label="Show squads on live viewer">
-                  <Icon name="users" size={12} /> Squads
-                </button>
-                <button className={styles.liveBtn} onClick={() => broadcast.broadcastShowIdle()} aria-label="Show tournament logo on live viewer">
-                  <Icon name="monitor" size={12} /> Logo
-                </button>
-              </>
-            )}
+            {broadcast && <LiveScreenButtons broadcast={broadcast} />}
           </div>
         </div>
       </section>
