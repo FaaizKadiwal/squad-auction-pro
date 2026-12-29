@@ -40,6 +40,17 @@ pnpm-debug.log*
 # Coverage / testing
 coverage/
 
+# Vercel CLI
+.vercel/
+
+# Tournament files (backups, setup files, results): they hold real names and photos
+*_backup.json
+*_setup.json
+*_draft.csv
+*_draft.json
+*_results.csv
+*_results.json
+
 # Misc
 .cache/
 .claude/

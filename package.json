@@ -1,6 +1,6 @@
 {
   "name": "squad-auction-pro",
-  "description": "Dual-mode squad builder for any sport's tournament — live points auction or turn-based fair draft, with a projector display, CSV import, custom rules, and full backup. Runs entirely in the browser.",
+  "description": "Run a live player auction or a fair turn-based draft for any sport's community tournament, with a projector display, captains picking from their phones, CSV import, custom rules and full backup. Runs in the browser.",
   "private": true,
   "version": "1.0.0",
   "type": "module",
