@@ -90,12 +90,6 @@ Other useful scripts:
 
 ---
 
-## 📄 License
-
-Released under the [MIT License](LICENSE): free to use, change and share.
-
----
-
 ## 📬 Contact
 
 For queries, please reach out to:  
